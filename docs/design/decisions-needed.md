@@ -1,6 +1,8 @@
 # Decisions needed from Sajid
 
-The 15 questions that matter most, in the order that unblocks interpreter work. Each has a recommendation, but none is decided until it's recorded in [decisions.md](../decisions.md). Numbers 1 to 7 are small parser changes that could ship together as 0.3.
+The 15 questions that matter most, in the order that unblocks interpreter work. Each has a recommendation, but none is decided until it's recorded in [decisions.md](../decisions.md).
+
+**Questions 1 to 7 were approved on 2026-12-26** and are recorded in decisions.md. They're kept below for the reasoning. Questions 8 to 15 are still open.
 
 ### 1. Comparison words
 

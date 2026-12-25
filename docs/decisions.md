@@ -75,6 +75,20 @@ show moved
 - Why: Programs should read like plain English and be easy to pick up.
 - What was ruled out: No decision was made on the other draft commands.
 
+### Wording for ViLok 0.3
+
+- Date: 2026-12-26
+- Decision: Sajid approved the recommended answers to questions 1 to 7 in [decisions-needed.md](design/decisions-needed.md), as detailed in [build-0.3.md](design/build-0.3.md):
+  1. Comparisons use words: `is not`, `is more than`, `is less than`, `is at least` and `is at most`. The ordering words work on numbers only.
+  2. A condition joins full comparisons with `and` or with `or`, never both in one `if`.
+  3. Maths uses `-` and `*` next to `+`. A line with different signs needs brackets, like `price + (price * tax)`. `/` waits for decimals.
+  4. `-3` (minus touching the number) is a negative number. `ask for a number` accepts negatives.
+  5. Names are lowercase letters with `_` only between letters, like `add_tax`. Command and joining words are reserved. `a` stays usable as a name.
+  6. `with` joins values into text with one space, in `show` and `set`: `show "Total:" with total`.
+  7. A line starting with `note` is a note that ViLok skips.
+- Why: These are small wording choices with no new dependencies, and they unblock most beginner programs.
+- What was ruled out: Symbol comparisons (`>`, `==`), mixing `and` with `or`, normal maths order without brackets, word maths (`minus`, `times`), `+` on text, `#` for notes, and capital letters in names.
+
 ## Open questions
 
 - The full list of commands in version 1. A draft exists and is waiting for Sajid's approval: https://claude.ai/artifact/8jsLoR9ZGT3yhFmfWFFcMq

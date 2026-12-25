@@ -1,6 +1,6 @@
 # Build plan for 0.3
 
-**Waiting for Sajid.** This plan assumes the recommended answers to questions 1 to 7 in [decisions-needed.md](decisions-needed.md). Nothing here should be built until those answers are recorded in [decisions.md](../decisions.md). If an answer differs, drop or change the matching section.
+**Approved on 2026-12-26.** Sajid approved questions 1 to 7 in [decisions-needed.md](decisions-needed.md) as recommended, and they're recorded in [decisions.md](../decisions.md#wording-for-vilok-03). This plan is ready to build.
 
 0.3 needs no new dependencies. It changes `src/engine/parser.rs`, `src/engine.rs`, their tests, the examples, the guide and the specification.
 

@@ -25,7 +25,7 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
 - The remaining version 1 wording, including permissions, file types and windows. The original [command draft](https://claude.ai/artifact/8jsLoR9ZGT3yhFmfWFFcMq) and four proposed programs are separate from this preview. The original draft files were stored in the Claude project under vilok-v1.
 - Whether file permissions should separate reading, adding and removing, and whether the wording should be `if kind of photo is "picture"`.
 - Which GPL version to use.
-- The 15 language questions in [decisions-needed.md](design/decisions-needed.md). Answers to 1 to 7 unblock 0.3, planned in [build-0.3.md](design/build-0.3.md).
+- Language questions 8 to 15 in [decisions-needed.md](design/decisions-needed.md). Questions 1 to 7 were approved on 2026-12-26.
 
 ## Work outside main
 
@@ -34,6 +34,7 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
 
 ## Next
 
+- Build 0.3 from [build-0.3.md](design/build-0.3.md), in its four suggested pull requests. The wording is approved.
 - Try the quiz and shopping program with first-time users. Check whether they can change the question and fix a mistake using the error message.
 - Confirm the next commands with Sajid. More arithmetic and lists would help build useful scripts.
 - Build and test permission checks before enabling any script access to files or the internet. Simple windows are still planned.

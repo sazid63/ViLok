@@ -1,6 +1,6 @@
 # ViLok design documents
 
-Everything in this folder is a **proposal** waiting for Sajid. What's decided lives only in [decisions.md](../decisions.md). What works today is in [specification.md](../specification.md) and the one-page [guide](../guide.md).
+Everything in this folder is a **proposal** waiting for Sajid, except what [decisions.md](../decisions.md) records as approved (0.3 wording, approved 2026-12-26). What's decided lives only in [decisions.md](../decisions.md). What works today is in [specification.md](../specification.md) and the one-page [guide](../guide.md).
 
 ## Start here
 
