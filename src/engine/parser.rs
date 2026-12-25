@@ -83,11 +83,54 @@ fn expression<'a>(parts: &[&'a str], names: &Names) -> Result<(Expression<'a>, K
             let (a, x) = term(left, names)?;
             let (b, y) = term(right, names)?;
             if x != Kind::Number || y != Kind::Number {
-                return Err("Only numbers can be added. Try 2 + 3 without quotes.".into());
+                return Err(
+                    "Only numbers can be added. To show text and a number, use two 'show' lines."
+                        .into(),
+                );
             }
             Ok((Expression::Sum(a, b), Kind::Number))
         }
+        _ if parts.iter().any(|w| matches!(*w, "-" | "*" | "/" | "x")) => {
+            Err("This preview can only add, using '+'. Other maths is not ready yet.".into())
+        }
+        _ if parts.iter().filter(|w| **w == "+").count() > 1 => Err(
+            "Add two values at a time. Store the first sum with 'set', then add the next value."
+                .into(),
+        ),
         _ => Err("Use one value or two numbers joined by '+', like 2 + 3.".into()),
+    }
+}
+
+/// Spots a name typed with spaces, like `set my name to "Sam"`.
+fn spaced_name(words: &[&str]) -> Option<String> {
+    (words.len() > 1
+        && words
+            .iter()
+            .all(|w| w.bytes().all(|b| b.is_ascii_alphabetic())))
+    .then(|| format!("Names can't have spaces. Try '{}'.", words.concat()))
+}
+
+/// Explains common slips from other languages before the general message.
+fn near_miss(tokens: &[&str]) -> String {
+    let first = tokens[0];
+    let lower = first.to_lowercase();
+    if lower != first
+        && matches!(
+            lower.as_str(),
+            "set" | "show" | "ask" | "if" | "repeat" | "otherwise" | "end"
+        )
+    {
+        return format!("Commands are lowercase. Write '{lower}'.");
+    }
+    match lower.as_str() {
+        "else" | "elif" | "elseif" => "Use 'otherwise' in place of 'else'.".into(),
+        "endif" => "Write 'end if' as two words.".into(),
+        "endrepeat" => "Write 'end repeat' as two words.".into(),
+        "print" | "echo" | "say" => "Use 'show' to display something, like show \"Hello\".".into(),
+        _ if first.starts_with('#') || first.starts_with("//") => {
+            "ViLok has no notes yet. Remove this line.".into()
+        }
+        _ => "Start with 'set', 'show', 'ask', 'if' or 'repeat'.".into(),
     }
 }
 
@@ -172,18 +215,41 @@ impl<'a> Parser<'a> {
                     self.close(line, "repeat")?;
                     Action::Repeat(times, body)
                 }
-                ["set", ..] => {
-                    return Err("Try 'set price to 20'. Use 'is' only for comparisons.".into());
+                ["set", rest @ ..] => {
+                    let to = rest.iter().position(|w| *w == "to").unwrap_or(0);
+                    return Err(spaced_name(&rest[..to]).unwrap_or_else(|| {
+                        "Try 'set price to 20'. Use 'is' only for comparisons.".into()
+                    }));
+                }
+                ["ask", "for", "text", "as", rest @ ..]
+                | ["ask", "for", "a", "number", "as", rest @ ..]
+                    if spaced_name(rest).is_some() =>
+                {
+                    return Err(spaced_name(rest).unwrap());
                 }
                 ["ask", ..] => {
                     return Err("Try 'ask for text as name' or 'ask for a number as age'.".into());
                 }
+                ["if", rest @ ..]
+                    if rest.iter().any(|w| {
+                        matches!(*w, "not" | ">" | "<" | ">=" | "<=" | "!=" | "more" | "less")
+                    }) =>
+                {
+                    return Err(
+                        "This preview only checks if two things are the same, like 'if age is 18'."
+                            .into(),
+                    );
+                }
+                ["if", rest @ ..] if rest.iter().any(|w| matches!(*w, "=" | "==")) => {
+                    return Err("Use 'is' to compare, like 'if age is 18'.".into());
+                }
                 ["if", ..] => return Err("Try 'if age is 18'.".into()),
                 ["repeat", ..] => return Err("Try 'repeat 3 times'.".into()),
+                ["end"] => return Err("Write 'end if' or 'end repeat'.".into()),
                 ["otherwise" | "end", ..] => {
                     return Err("Check the matching 'if' or 'repeat' above this line.".into());
                 }
-                _ => return Err("Start with 'set', 'show', 'ask', 'if' or 'repeat'.".into()),
+                _ => return Err(near_miss(&tokens)),
             };
             steps.push(Step { line, action });
         }

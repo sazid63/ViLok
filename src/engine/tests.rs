@@ -191,3 +191,36 @@ fn limits_even_empty_loops() {
             .contains("one million")
     );
 }
+
+#[test]
+fn names_the_right_word_for_common_slips() {
+    rejects("Show \"hi\"", "Commands are lowercase. Write 'show'.");
+    rejects(
+        "if 1 is 1\nshow 1\nelse\nshow 2\nend if",
+        "Line 3: Use 'otherwise'",
+    );
+    rejects(
+        "if 1 is 1\nshow 1\nend",
+        "Line 3: Write 'end if' or 'end repeat'.",
+    );
+    rejects(
+        "repeat 2 times\nendrepeat",
+        "Write 'end repeat' as two words.",
+    );
+    rejects("# add prices", "ViLok has no notes yet.");
+    rejects("print \"hi\"", "Use 'show'");
+    rejects("set my name to \"Sam\"", "Try 'myname'.");
+    rejects("ask for a number as my age", "Try 'myage'.");
+    rejects(
+        "set x to 5\nif x is not 5\nend if",
+        "only checks if two things are the same",
+    );
+    rejects(
+        "set x to 5\nif x > 3\nend if",
+        "only checks if two things are the same",
+    );
+    rejects("set x to 5\nif x == 5\nend if", "Use 'is' to compare");
+    rejects("set x to 10 - 2", "can only add");
+    rejects("set x to 1 + 2 + 3", "Add two values at a time.");
+    rejects("show \"Total \" + 1", "use two 'show' lines");
+}
