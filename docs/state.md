@@ -22,7 +22,6 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
 
 - The remaining version 1 wording, including permissions, file types and windows. The original [command draft](https://claude.ai/artifact/8jsLoR9ZGT3yhFmfWFFcMq) and four proposed programs are separate from this preview. The original draft files were stored in the Claude project under vilok-v1.
 - Whether file permissions should separate reading, adding and removing, and whether the wording should be `if kind of photo is "picture"`.
-- Which GPL version to use.
 
 ## Work outside main
 

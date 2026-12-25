@@ -50,4 +50,4 @@ This preview runs terminal scripts. Scripts can read your answers and display th
 
 Run `cargo build --release --locked` to create `target/release/vilok` (`vilok.exe` on Windows). Run `cargo test --locked` for the tests. GitHub also checks formatting, Clippy warnings and release builds on Windows, macOS and Linux.
 
-The project plans to use the GPL. The version is still undecided.
+ViLok is licensed under GPL-3.0-or-later. Programs you write in ViLok belong entirely to you.

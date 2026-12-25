@@ -17,3 +17,20 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --locked --release
+      - name: Package Windows portable archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package-windows.ps1 -SkipBuild -Verify
+      - name: Package Unix portable archive
+        if: runner.os != 'Windows'
+        run: sh ./scripts/package-unix.sh --skip-build
+      - name: Upload portable package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vilok-package-${{ matrix.os }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14

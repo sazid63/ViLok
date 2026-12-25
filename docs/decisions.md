@@ -75,12 +75,32 @@ show moved
 - Why: Programs should read like plain English and be easy to pick up.
 - What was ruled out: No decision was made on the other draft commands.
 
+### GPLv3-or-later licence
+
+- Date: 2026-12-26
+- Decision: Use `GPL-3.0-or-later` for the ViLok engine and repository. Programs written by users in ViLok belong entirely to them.
+- Why: Strongest patent and anti-tivoization protections for a security-first language, and `or-later` avoids future relicensing deadlocks.
+- What was ruled out: GPLv2-only and leaving the GPL version undecided.
+
+### CI packaging artifacts without auto-publishing releases
+
+- Date: 2026-12-26
+- Decision: Wire `scripts/package-windows.ps1 -SkipBuild -Verify` (Windows) and `scripts/package-unix.sh --skip-build` (Linux and macOS) into GitHub Actions to upload portable archives and `.sha256` checksums as CI artifacts.
+- Why: Validates packaging scripts continuously on real Windows, Linux, and macOS runners without publishing public releases automatically.
+- What was ruled out: Auto-publishing public GitHub Releases or creating Git tags from CI.
+
+### Defer Windows file associations and code signing until public release
+
+- Date: 2026-12-26
+- Decision: Keep ViLok strictly portable with SHA-256 checksums for now. Defer `.vilok` file associations and Windows code signing until v0.3+ or public releases begin.
+- Why: Avoids registry/OS changes and signing overhead while ViLok is still an early preview.
+- What was ruled out: Automatic PATH/registry edits in preview packages and paid code-signing certificates before public releases.
+
 ## Open questions
 
 - The full list of commands in version 1. A draft exists and is waiting for Sajid's approval: https://claude.ai/artifact/8jsLoR9ZGT3yhFmfWFFcMq
 - The exact wording of permissions. A draft exists and is waiting for Sajid's approval.
 - How a program describes a window and its buttons. A draft exists and is waiting for Sajid's approval.
-- Which GPL version to use
 
 ## Weak spots to watch
 
