@@ -482,6 +482,19 @@ fn parse_part<'a>(
             return Err("Use 'absolute value of' with a number.".into());
         }
         Ok((Expression::Absolute(Box::new(value)), Kind::Number))
+    } else if token == "square"
+        && parts.get(*pos + 1) == Some(&"root")
+        && parts.get(*pos + 2) == Some(&"of")
+    {
+        *pos += 3;
+        if *pos == parts.len() {
+            return Err("Add a number after 'square root of', like 'square root of 81'.".into());
+        }
+        let (value, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Number {
+            return Err("Use 'square root of' with a number.".into());
+        }
+        Ok((Expression::SquareRoot(Box::new(value)), Kind::Number))
     } else if token == "remainder" && parts.get(*pos + 1) == Some(&"of") {
         *pos += 2;
         if *pos == parts.len() {
@@ -536,12 +549,19 @@ fn parse_part<'a>(
             },
             Kind::Number,
         ))
-    } else if matches!(token, "number" | "text") && parts.get(*pos + 1) == Some(&"from") {
+    } else if token == "error" && parts.get(*pos + 1) == Some(&"message") {
+        *pos += 2;
+        Ok((Expression::ErrorMessage, Kind::Text))
+    } else if matches!(token, "number" | "text" | "boolean") && parts.get(*pos + 1) == Some(&"from")
+    {
         let convert_to_number = token == "number";
+        let convert_to_boolean = token == "boolean";
         *pos += 2;
         if *pos == parts.len() {
             return Err(if convert_to_number {
                 "Add text after 'number from', like 'number from \"12.50\"'.".into()
+            } else if convert_to_boolean {
+                "Add yes or no after 'boolean from', like 'boolean from text'.".into()
             } else {
                 "Add a number after 'text from', like 'text from price'.".into()
             });
@@ -550,8 +570,14 @@ fn parse_part<'a>(
         if convert_to_number && kind != Kind::Text {
             return Err("'number from' needs text, like 'number from \"12.50\"'.".into());
         }
-        if !convert_to_number && kind != Kind::Number {
+        if token == "text" && kind == Kind::Boolean {
+            return Ok((Expression::TextFromBoolean(Box::new(value)), Kind::Text));
+        }
+        if token == "text" && kind != Kind::Number {
             return Err("'text from' needs a number, like 'text from price'.".into());
+        }
+        if convert_to_boolean {
+            return Err("Boolean conversion is available for text-to-boolean values only through yes or no checks.".into());
         }
         Ok((
             if convert_to_number {
@@ -632,6 +658,83 @@ fn parse_part<'a>(
             );
         }
         Ok((Expression::Trimmed(Box::new(value)), Kind::Text))
+    } else if token == "padded" && matches!(parts.get(*pos + 1), Some(&"left" | &"right")) {
+        let left = parts[*pos + 1] == "left";
+        *pos += 2;
+        if *pos == parts.len() {
+            return Err("Add text to pad, like 'padded left \"Ada\" to 5'.".into());
+        }
+        let (text, text_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if text_kind != Kind::Text {
+            return Err("Text padding needs text to pad.".into());
+        }
+        if parts.get(*pos) != Some(&"to") {
+            return Err("Write 'padded left \"Ada\" to 5' or 'padded right \"Ada\" to 5'.".into());
+        }
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err("Add a whole-number width after 'to'.".into());
+        }
+        let (width, width_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if width_kind != Kind::Number {
+            return Err("Text padding needs a positive whole-number width.".into());
+        }
+        Ok((
+            Expression::TextPad(Box::new(text), Box::new(width), left),
+            Kind::Text,
+        ))
+    } else if token == "remove" {
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err("Add text to remove, like 'remove \"a\" from name'.".into());
+        }
+        let (remove, remove_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if remove_kind != Kind::Text {
+            return Err("Use text with 'remove ... from ...'.".into());
+        }
+        if parts.get(*pos) != Some(&"from") {
+            return Err("Write 'remove \"a\" from name'.".into());
+        }
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err("Add the text to change after 'from'.".into());
+        }
+        let (text, text_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if text_kind != Kind::Text {
+            return Err("'remove' can only change text.".into());
+        }
+        Ok((
+            Expression::TextRemove(Box::new(text), Box::new(remove)),
+            Kind::Text,
+        ))
+    } else if token == "before" || token == "after" {
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err(format!(
+                "Add a separator after '{token}', like '{token} \",\" in row'."
+            ));
+        }
+        let (separator, separator_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if separator_kind != Kind::Text {
+            return Err(format!("The separator after '{token}' must be text."));
+        }
+        if parts.get(*pos) != Some(&"in") {
+            return Err(format!("Write '{token} \",\" in row'."));
+        }
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err(format!("Add text after 'in', like '{token} \",\" in row'."));
+        }
+        let (text, text_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if text_kind != Kind::Text {
+            return Err(format!("'{token}' works on text."));
+        }
+        let expression = if token == "before" {
+            Expression::TextBefore(Box::new(text), Box::new(separator))
+        } else {
+            Expression::TextAfter(Box::new(text), Box::new(separator))
+        };
+        Ok((expression, Kind::Text))
     } else if token == "split" {
         *pos += 1;
         if *pos == parts.len() {
@@ -672,6 +775,38 @@ fn parse_part<'a>(
         ))
     } else if matches!(token, "letter" | "letters") {
         letter_form(parts, pos, names, depth)
+    } else if token == "first"
+        && parts.get(*pos + 1) == Some(&"letter")
+        && parts.get(*pos + 2) == Some(&"of")
+    {
+        *pos += 3;
+        if *pos == parts.len() {
+            return Err("Add text after 'first letter of', like 'first letter of name'.".into());
+        }
+        let (text, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Text {
+            return Err(
+                "'first letter of' works on text. Use 'text from' to turn a number into text first."
+                    .into(),
+            );
+        }
+        Ok((Expression::FirstLetter(Box::new(text)), Kind::Text))
+    } else if token == "last"
+        && parts.get(*pos + 1) == Some(&"letter")
+        && parts.get(*pos + 2) == Some(&"of")
+    {
+        *pos += 3;
+        if *pos == parts.len() {
+            return Err("Add text after 'last letter of', like 'last letter of name'.".into());
+        }
+        let (text, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Text {
+            return Err(
+                "'last letter of' works on text. Use 'text from' to turn a number into text first."
+                    .into(),
+            );
+        }
+        Ok((Expression::LastLetter(Box::new(text)), Kind::Text))
     } else if matches!(token, "upper" | "lower")
         && parts.get(*pos + 1..=*pos + 2) == Some(&["case", "of"])
     {
@@ -852,6 +987,15 @@ fn parse_part<'a>(
             Expression::ListItem(name, index),
             source_kind_for_element(kind),
         ))
+    } else if let Some([_, "of", record]) = parts.get(*pos..=*pos + 2)
+        && parts[*pos] == "fields"
+        && matches!(names.get(record), Some(Kind::Record))
+    {
+        *pos += 3;
+        Ok((
+            Expression::RecordFields(record),
+            Kind::List(ElementKind::Text),
+        ))
     } else if let Some([field, "of", record]) = parts.get(*pos..=*pos + 2)
         && matches!(names.get(record), Some(Kind::Record))
     {
@@ -885,6 +1029,67 @@ fn parse_part<'a>(
     } else {
         let (value, kind) = term(token, names)?;
         *pos += 1;
+        if kind == Kind::Text && parts.get(*pos..=*pos + 2) == Some(&["repeated", "x", "times"]) {
+            return Err(
+                "Write '\"Ha\" repeated 3 times'. Put a whole-number count after 'repeated'."
+                    .into(),
+            );
+        }
+        if kind == Kind::Text && parts.get(*pos) == Some(&"repeated") {
+            *pos += 1;
+            if *pos == parts.len() {
+                return Err(
+                    "Add a whole-number count after 'repeated', like '\"Ha\" repeated 3 times'."
+                        .into(),
+                );
+            }
+            let (count, count_kind) = parse_part(parts, pos, names, depth + 1)?;
+            if count_kind != Kind::Number {
+                return Err("Use a whole-number repeat count for text.".into());
+            }
+            if parts.get(*pos) == Some(&"times") {
+                *pos += 1;
+            }
+            return Ok((
+                Expression::TextRepeat(Box::new(Expression::Single(value)), Box::new(count)),
+                Kind::Text,
+            ));
+        }
+        if kind == Kind::Number && parts.get(*pos..=*pos + 3) == Some(&["to", "the", "power", "of"])
+        {
+            *pos += 4;
+            if *pos == parts.len() {
+                return Err(
+                    "Add a whole-number exponent after 'to the power of', like '2 to the power of 3'."
+                        .into(),
+                );
+            }
+            let (exponent, exponent_kind) = parse_part(parts, pos, names, depth + 1)?;
+            if exponent_kind != Kind::Number {
+                return Err("The power exponent must be a whole number.".into());
+            }
+            return Ok((
+                Expression::Power(Box::new(Expression::Single(value)), Box::new(exponent)),
+                Kind::Number,
+            ));
+        }
+        if kind == Kind::Number
+            && parts.get(*pos) == Some(&"percent")
+            && parts.get(*pos + 1) == Some(&"of")
+        {
+            *pos += 2;
+            if *pos == parts.len() {
+                return Err("Add a number after 'percent of', like '15 percent of 200'.".into());
+            }
+            let (of, of_kind) = parse_part(parts, pos, names, depth + 1)?;
+            if of_kind != Kind::Number {
+                return Err("Use numbers with 'percent of'.".into());
+            }
+            return Ok((
+                Expression::Percent(Box::new(Expression::Single(value)), Box::new(of)),
+                Kind::Number,
+            ));
+        }
         Ok((Expression::Single(value), kind))
     }
 }
@@ -968,6 +1173,28 @@ fn parse_expr<'a>(
     if parts.get(*pos) == Some(&"round") {
         *pos += 1;
         let inner_start = *pos;
+        if let Some(direction) = parts[*pos..]
+            .iter()
+            .position(|word| *word == "up" || *word == "down")
+        {
+            let direction = inner_start + direction;
+            if parts.get(direction + 1).is_some() {
+                return Err("Write 'round 12.567 up' or 'round 12.567 down'.".into());
+            }
+            let inner = &parts[inner_start..direction];
+            if inner.is_empty() {
+                return Err("Add a number to round up or down.".into());
+            }
+            let (rounded, kind) = expression(inner, names)?;
+            if kind != Kind::Number {
+                return Err("Only numbers can be rounded.".into());
+            }
+            *pos = direction + 1;
+            if parts[direction] == "up" {
+                return Ok((Expression::RoundUp(Box::new(rounded)), Kind::Number));
+            }
+            return Ok((Expression::RoundDown(Box::new(rounded)), Kind::Number));
+        }
         let inner_end;
         if parts.get(*pos) == Some(&"(") {
             let open = *pos;
@@ -1468,11 +1695,6 @@ fn parse_comparison<'a>(tokens: &[&'a str], names: &Names) -> Result<Comparison<
     if matches!(left_kind, Kind::List(_)) {
         return Err("Compare numbers, text or yes/no values. Lists cannot be compared yet.".into());
     }
-    if matches!(left_kind, Kind::Record) {
-        return Err(
-            "Compare numbers, text or yes/no values. Records cannot be compared yet.".into(),
-        );
-    }
     if matches!(
         op,
         ComparisonOp::MoreThan
@@ -1497,6 +1719,113 @@ fn parse_condition<'a>(tokens: &[&'a str], names: &Names) -> Result<Condition<'a
     let tokens = strip_condition_parentheses(tokens)?;
     if tokens.is_empty() {
         return Err("Add a yes/no value or comparison inside the brackets.".into());
+    }
+    if let Some(contains) = tokens.iter().position(|word| *word == "contains") {
+        let left_tokens = &tokens[..contains];
+        let right_tokens = &tokens[contains + 1..];
+        if left_tokens.len() == 1
+            && let Some(Kind::List(element_kind)) = names.get(left_tokens[0])
+        {
+            if right_tokens.is_empty() {
+                return Err("Add a value after 'contains', like 'if numbers contains 20'.".into());
+            }
+            let (value, value_kind) = expression(right_tokens, names)?;
+            if value_kind != source_kind_for_element(*element_kind) {
+                return Err(format!(
+                    "This list holds {}, so it cannot check a value with {}.",
+                    kind_name(source_kind_for_element(*element_kind)),
+                    kind_name(value_kind)
+                ));
+            }
+            return Ok(Condition::In(Box::new(value), left_tokens[0]));
+        }
+    }
+    if let Some(is_index) = tokens.iter().position(|word| *word == "is") {
+        let left_tokens = &tokens[..is_index];
+        let right_tokens = &tokens[is_index + 1..];
+
+        if right_tokens.first() == Some(&"not") && right_tokens.get(1) == Some(&"between") {
+            let bounds = &right_tokens[2..];
+            let Some(and_index) = bounds.iter().position(|word| *word == "and") else {
+                return Err(
+                    "Write 'is not between 50 and 100', with 'and' between both numbers.".into(),
+                );
+            };
+            let lower = &bounds[..and_index];
+            let upper = &bounds[and_index + 1..];
+            if left_tokens.is_empty() || lower.is_empty() || upper.is_empty() {
+                return Err(
+                    "Write 'is not between 50 and 100', with a number on each side of 'and'."
+                        .into(),
+                );
+            }
+            let (value, value_kind) = expression(left_tokens, names)?;
+            let (lower, lower_kind) = expression(lower, names)?;
+            let (upper, upper_kind) = expression(upper, names)?;
+            if value_kind != Kind::Number
+                || lower_kind != Kind::Number
+                || upper_kind != Kind::Number
+            {
+                return Err("'between' checks numbers only.".into());
+            }
+            return Ok(Condition::Between(
+                Box::new(value),
+                Box::new(lower),
+                Box::new(upper),
+                true,
+            ));
+        }
+
+        if right_tokens.first() == Some(&"between") {
+            let bounds = &right_tokens[1..];
+            let Some(and_index) = bounds.iter().position(|word| *word == "and") else {
+                return Err(
+                    "Write 'is between 50 and 100', with 'and' between both numbers.".into(),
+                );
+            };
+            let lower = &bounds[..and_index];
+            let upper = &bounds[and_index + 1..];
+            if left_tokens.is_empty() || lower.is_empty() || upper.is_empty() {
+                return Err(
+                    "Write 'is between 50 and 100', with a number on each side of 'and'.".into(),
+                );
+            }
+            let (value, value_kind) = expression(left_tokens, names)?;
+            let (lower, lower_kind) = expression(lower, names)?;
+            let (upper, upper_kind) = expression(upper, names)?;
+            if value_kind != Kind::Number
+                || lower_kind != Kind::Number
+                || upper_kind != Kind::Number
+            {
+                return Err("'between' checks numbers only.".into());
+            }
+            return Ok(Condition::Between(
+                Box::new(value),
+                Box::new(lower),
+                Box::new(upper),
+                false,
+            ));
+        }
+
+        if right_tokens == ["empty"] {
+            let (value, value_kind) = expression(left_tokens, names)?;
+            if value_kind != Kind::Text {
+                return Err(
+                    "'is empty' works on text. Use text with straight double quotes.".into(),
+                );
+            }
+            return Ok(Condition::Empty(Box::new(value), false));
+        }
+
+        if right_tokens == ["not", "empty"] {
+            let (value, value_kind) = expression(left_tokens, names)?;
+            if value_kind != Kind::Text {
+                return Err(
+                    "'is not empty' works on text. Use text with straight double quotes.".into(),
+                );
+            }
+            return Ok(Condition::Empty(Box::new(value), true));
+        }
     }
     if tokens.contains(&"and") && tokens.contains(&"or") {
         return Err(
@@ -1979,13 +2308,74 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn parse_if_chain(
+        &mut self,
+        _opener: usize,
+        condition: Condition<'a>,
+        names: &mut Names<'a>,
+        depth: usize,
+    ) -> Result<Action<'a>, String> {
+        let mut yes_names = names.clone();
+        let yes = self.block(&mut yes_names, depth + 1)?;
+        let mut no_names = names.clone();
+        let no = if let Some((otherwise_line, words)) = self.lines.peek() {
+            let otherwise_line = *otherwise_line;
+            let words = words.clone();
+            if words.first() == Some(&"otherwise") {
+                self.lines.next();
+                if words.len() >= 2 && words[0] == "otherwise" && words[1] == "if" {
+                    let cond_tokens = &words[2..];
+                    let nested_condition = parse_condition(cond_tokens, names)?;
+                    let nested = self.parse_if_chain(
+                        otherwise_line,
+                        nested_condition,
+                        &mut no_names,
+                        depth + 1,
+                    )?;
+                    Program {
+                        steps: vec![Step {
+                            line: otherwise_line,
+                            action: nested,
+                        }],
+                        tasks: Vec::new(),
+                        procedures: Vec::new(),
+                    }
+                } else if words.as_slice() == ["otherwise"] {
+                    self.block(&mut no_names, depth + 1)?
+                } else {
+                    self.line = otherwise_line;
+                    return Err(
+                        "Write 'otherwise if <check>' for another choice, or 'otherwise' for the final choice."
+                            .into(),
+                    );
+                }
+            } else {
+                Program {
+                    steps: Vec::new(),
+                    tasks: Vec::new(),
+                    procedures: Vec::new(),
+                }
+            }
+        } else {
+            Program {
+                steps: Vec::new(),
+                tasks: Vec::new(),
+                procedures: Vec::new(),
+            }
+        };
+        keep_names_set_on_both_paths(names, &yes_names, &no_names);
+        Ok(Action::If(condition, yes, no))
+    }
+
     fn block(&mut self, names: &mut Names<'a>, depth: usize) -> Result<Program<'a>, String> {
         if depth > 32 {
             return Err("Too many blocks inside each other. Use at most 32 levels.".into());
         }
         let mut steps = Vec::new();
         while let Some((_, tokens)) = self.lines.peek() {
-            if depth > 0 && matches!(tokens.as_slice(), ["otherwise"] | ["end", _]) {
+            if depth > 0
+                && (tokens.first() == Some(&"otherwise") || matches!(tokens.as_slice(), ["end", _]))
+            {
                 break;
             }
             let (line, tokens) = self.lines.next().unwrap();
@@ -2073,10 +2463,28 @@ impl<'a> Parser<'a> {
                     }
                     Action::Break
                 }
+                ["stop", "repeating"] => {
+                    if self.loop_depth == 0 {
+                        return Err(
+                            "Write 'stop repeating' only inside a repeat, range or for each loop."
+                                .into(),
+                        );
+                    }
+                    Action::Break
+                }
                 ["continue"] => {
                     if self.loop_depth == 0 {
                         return Err(
                             "Write 'continue' only inside a repeat, range or for each loop.".into(),
+                        );
+                    }
+                    Action::Continue
+                }
+                ["skip", "this", "item"] => {
+                    if self.loop_depth == 0 {
+                        return Err(
+                            "Write 'skip this item' only inside a repeat, range or for each loop."
+                                .into(),
                         );
                     }
                     Action::Continue
@@ -2158,6 +2566,8 @@ impl<'a> Parser<'a> {
                         && !has_operator(parts)
                         && parts[0].starts_with('"')
                         && parts[0].ends_with('"')
+                        && !parts.get(1).is_some_and(|word| matches!(*word, "repeated"))
+                        && !parts.get(1).is_some_and(|word| matches!(*word, "repeated"))
                     {
                         return Err(
                             "The closing quote ends the text. Remove extra words or put them inside the quotes, like 'set message as text to \"Hello there\"'."
@@ -2180,6 +2590,99 @@ impl<'a> Parser<'a> {
                     define(names, name, expected)?;
                     Action::Set(name, value)
                 }
+                ["set", name, "to", "copy", "of", source_name] => {
+                    self.reject_constant(names, name)?;
+                    match names.get(source_name) {
+                        Some(Kind::Record) => {
+                            define(names, name, Kind::Record)?;
+                            if let Some(fields) = names.record_fields.get(source_name).cloned() {
+                                names.record_fields.insert(name, fields);
+                            }
+                            Action::RecordCopy(name, source_name)
+                        }
+                        Some(Kind::List(element_kind)) => {
+                            let kind = *element_kind;
+                            define(names, name, Kind::List(kind))?;
+                            Action::Set(name, Expression::ListCopy(source_name))
+                        }
+                        _ => {
+                            return Err(format!(
+                                "'{source_name}' is not a list or record that can be copied."
+                            ));
+                        }
+                    }
+                }
+                ["set", name, "to", "map", list_name, "using", task_name] => {
+                    self.reject_constant(names, name)?;
+                    let source_kind = list_kind(list_name, names)?;
+                    let source_kind = source_kind_for_element(source_kind);
+                    let Some(task) = names.tasks.get(task_name) else {
+                        return Err(format!("Unknown task '{task_name}'."));
+                    };
+                    if task.parameters.len() != 1 {
+                        return Err(format!(
+                            "Task '{task_name}' needs exactly one input to map a list."
+                        ));
+                    }
+                    if task.parameters[0].kind != source_kind {
+                        return Err(format!(
+                            "Task '{task_name}' expects {}, but this list holds {}.",
+                            kind_name(task.parameters[0].kind),
+                            kind_name(source_kind)
+                        ));
+                    }
+                    if task.return_kind != source_kind {
+                        return Err(format!(
+                            "Task '{task_name}' must return {}, the kind held by this list.",
+                            kind_name(source_kind)
+                        ));
+                    }
+                    let element_kind = match source_kind {
+                        Kind::Text => ElementKind::Text,
+                        Kind::Number => ElementKind::Decimal,
+                        Kind::Boolean => ElementKind::Boolean,
+                        Kind::List(_) | Kind::Record => {
+                            return Err("Only scalar lists can be mapped yet.".into());
+                        }
+                    };
+                    define(names, name, Kind::List(element_kind))?;
+                    Action::ListMap(name, list_name, task_name)
+                }
+                ["set", name, "to", "filter", list_name, "using", task_name] => {
+                    self.reject_constant(names, name)?;
+                    let source_kind = list_kind(list_name, names)?;
+                    let source_kind = source_kind_for_element(source_kind);
+                    let Some(task) = names.tasks.get(task_name) else {
+                        return Err(format!("Unknown task '{task_name}'."));
+                    };
+                    if task.parameters.len() != 1 {
+                        return Err(format!(
+                            "Task '{task_name}' needs exactly one input to filter a list."
+                        ));
+                    }
+                    if task.parameters[0].kind != source_kind {
+                        return Err(format!(
+                            "Task '{task_name}' expects {}, but this list holds {}.",
+                            kind_name(task.parameters[0].kind),
+                            kind_name(source_kind)
+                        ));
+                    }
+                    if task.return_kind != Kind::Boolean {
+                        return Err(format!(
+                            "Task '{task_name}' must return yes or no to filter this list."
+                        ));
+                    }
+                    let element_kind = match source_kind {
+                        Kind::Text => ElementKind::Text,
+                        Kind::Number => ElementKind::Decimal,
+                        Kind::Boolean => ElementKind::Boolean,
+                        Kind::List(_) | Kind::Record => {
+                            return Err("Only scalar lists can be filtered yet.".into());
+                        }
+                    };
+                    define(names, name, Kind::List(element_kind))?;
+                    Action::ListFilter(name, list_name, task_name)
+                }
                 ["set", name, "to", parts @ ..]
                     if parts
                         .first()
@@ -2201,6 +2704,7 @@ impl<'a> Parser<'a> {
                         && !has_operator(parts)
                         && parts[0].starts_with('"')
                         && parts[0].ends_with('"')
+                        && !parts.get(1).is_some_and(|word| matches!(*word, "repeated"))
                     {
                         return Err(
                             "The closing quote ends the text. Remove extra words or put them inside the quotes, like 'set message to \"Hello there\"'."
@@ -2225,6 +2729,7 @@ impl<'a> Parser<'a> {
                                 | Expression::ListSort(_)
                                 | Expression::ListUnique(_)
                                 | Expression::ListRange(_, _, _)
+                                | Expression::RecordFields(_)
                         )
                     {
                         return Err(
@@ -2260,6 +2765,7 @@ impl<'a> Parser<'a> {
                             .into(),
                     );
                 }
+                ["show", "error", "message"] => Action::Show(Expression::ErrorMessage),
                 ["show", parts @ ..] if is_unquoted_phrase(parts, names) => {
                     return Err(
                         "Put multi-word text in double quotes, like 'show \"Hello there\"'.".into(),
@@ -2295,6 +2801,59 @@ impl<'a> Parser<'a> {
                         return Err(list_kind_mismatch(expected, found));
                     }
                     Action::ListAdd(name, item)
+                }
+                ["insert", parts @ ..] => {
+                    let Some(at) = parts.iter().position(|word| *word == "at") else {
+                        return Err("Write 'insert 15 at position 2 of numbers'.".into());
+                    };
+                    if at == 0 || parts.get(at + 1) != Some(&"position") {
+                        return Err("Write 'insert 15 at position 2 of numbers'.".into());
+                    }
+                    let index = parts.get(at + 2).copied();
+                    let Some(index) = index else {
+                        return Err("Add a one-based position, like 2.".into());
+                    };
+                    if parts.get(at + 3) != Some(&"of") {
+                        return Err("Write 'insert 15 at position 2 of numbers'.".into());
+                    }
+                    let name = parts.get(at + 4).copied();
+                    if at + 5 != parts.len() {
+                        return Err("Write 'insert 15 at position 2 of numbers'.".into());
+                    }
+                    let Some(name) = name else {
+                        return Err("Add the list name after 'of'.".into());
+                    };
+                    self.reject_constant(names, name)?;
+                    self.reject_iteration_mutation(name)?;
+                    let expected = list_kind(name, names)?;
+                    let (item, item_kind) = expression(&parts[..at], names)?;
+                    let Some(found) = source_element_kind(item_kind) else {
+                        return Err("Lists cannot contain other lists.".into());
+                    };
+                    if found != expected {
+                        return Err(list_kind_mismatch(expected, found));
+                    }
+                    let (index, index_kind) = term(index, names)?;
+                    if index_kind != Kind::Number {
+                        return Err(
+                            "Use a positive whole number for an item position, like 2.".into()
+                        );
+                    }
+                    Action::ListInsert(name, index, item)
+                }
+                ["clear", name] => {
+                    if matches!(names.get(name), Some(Kind::Record)) {
+                        self.reject_constant(names, name)?;
+                        Action::RecordClear(name)
+                    } else {
+                        self.reject_constant(names, name)?;
+                        self.reject_iteration_mutation(name)?;
+                        list_kind(name, names)?;
+                        Action::ListClear(name)
+                    }
+                }
+                ["clear", ..] => {
+                    return Err("Write 'clear numbers' to remove every item.".into());
                 }
                 ["remove", "item", index, "from", name] => {
                     self.reject_constant(names, name)?;
@@ -2394,22 +2953,9 @@ impl<'a> Parser<'a> {
                 }
                 ["if", cond_tokens @ ..] => {
                     let cond = parse_condition(cond_tokens, names)?;
-                    let mut yes_names = names.clone();
-                    let yes = self.block(&mut yes_names, depth + 1)?;
-                    let mut no_names = names.clone();
-                    let no = if self.lines.peek().is_some_and(|(_, w)| w == &["otherwise"]) {
-                        self.lines.next();
-                        self.block(&mut no_names, depth + 1)?
-                    } else {
-                        Program {
-                            steps: Vec::new(),
-                            tasks: Vec::new(),
-                            procedures: Vec::new(),
-                        }
-                    };
+                    let action = self.parse_if_chain(line, cond, names, depth)?;
                     self.close(line, "if")?;
-                    keep_names_set_on_both_paths(names, &yes_names, &no_names);
-                    Action::If(cond, yes, no)
+                    action
                 }
                 ["try"] => {
                     // Approved on 2026-12-26 (question 11). Both blocks start
@@ -2454,6 +3000,110 @@ impl<'a> Parser<'a> {
                     let body = body_result?;
                     self.close(line, "repeat")?;
                     Action::RepeatWhile(condition, body)
+                }
+                ["repeat", "until", cond_tokens @ ..] => {
+                    let condition = parse_condition(cond_tokens, names)?;
+                    self.loop_depth += 1;
+                    let body_result = self.block(&mut names.clone(), depth + 1);
+                    self.loop_depth -= 1;
+                    let body = body_result?;
+                    self.close(line, "repeat")?;
+                    Action::RepeatUntil(condition, body)
+                }
+                ["count", "from", parts @ ..] => {
+                    let direction_words =
+                        if let Some(down) = parts.iter().position(|word| *word == "down") {
+                            let after_down = &parts[down + 1..];
+                            let Some(to) = after_down.iter().position(|word| *word == "to") else {
+                                return Err("Write 'count from 5 down to 1 as number'.".into());
+                            };
+                            (
+                                RangeDirection::Descending,
+                                &parts[..down],
+                                &after_down[to + 1..],
+                            )
+                        } else {
+                            let Some(to) = parts.iter().position(|word| *word == "to") else {
+                                return Err("Write 'count from 1 to 10 as number'.".into());
+                            };
+                            (RangeDirection::Ascending, &parts[..to], &parts[to + 1..])
+                        };
+                    let (mut direction, start_parts, tail) = direction_words;
+                    if start_parts.is_empty() || tail.is_empty() {
+                        return Err("Add a start and end number to this count.".into());
+                    }
+
+                    let Some(as_index) = tail.iter().position(|word| *word == "as") else {
+                        return Err(
+                            "Add 'as' and a name, like 'count from 1 to 10 as number'.".into()
+                        );
+                    };
+                    if as_index + 1 != tail.len() - 1 {
+                        return Err("Write 'count from 1 to 10 as number'.".into());
+                    }
+                    let item_name = tail[as_index + 1];
+                    if names.contains_key(item_name) {
+                        return Err(format!(
+                            "Choose a new name for this count item; '{item_name}' is already in use."
+                        ));
+                    }
+                    let end_and_step = &tail[..as_index];
+                    let (end_parts, step) =
+                        if let Some(by) = end_and_step.iter().position(|word| *word == "by") {
+                            (&end_and_step[..by], Some(&end_and_step[by + 1..]))
+                        } else {
+                            (end_and_step, None)
+                        };
+                    if end_parts.is_empty() {
+                        return Err("Add an end number after 'to'.".into());
+                    }
+
+                    let (start, start_kind) = expression(start_parts, names)?;
+                    let (end, end_kind) = expression(end_parts, names)?;
+                    if start_kind != Kind::Number || end_kind != Kind::Number {
+                        return Err("Count starts and ends must be numbers.".into());
+                    }
+                    if matches!(direction, RangeDirection::Ascending)
+                        && let (
+                            Expression::Single(Term::Literal(Value::Number(start))),
+                            Expression::Single(Term::Literal(Value::Number(end))),
+                        ) = (&start, &end)
+                        && start > end
+                    {
+                        direction = RangeDirection::Descending;
+                    }
+                    let step = if let Some(step_parts) = step {
+                        if step_parts.is_empty() {
+                            return Err("Add a positive whole-number step after 'by'.".into());
+                        }
+                        let (step, step_kind) = expression(step_parts, names)?;
+                        if step_kind != Kind::Number {
+                            return Err("The count step must be a whole number.".into());
+                        }
+                        step
+                    } else {
+                        Expression::Single(Term::Literal(Value::Number(
+                            Decimal::parse("1").expect("1 is valid decimal syntax"),
+                        )))
+                    };
+                    if let Expression::Single(Term::Literal(Value::Number(number))) = &start
+                        && !number.is_whole()
+                    {
+                        return Err("The count start must be a whole number.".into());
+                    }
+                    if let Expression::Single(Term::Literal(Value::Number(number))) = &end
+                        && !number.is_whole()
+                    {
+                        return Err("The count end must be a whole number.".into());
+                    }
+                    let mut range_names = names.clone();
+                    define(&mut range_names, item_name, Kind::Number)?;
+                    self.loop_depth += 1;
+                    let body_result = self.block(&mut range_names, depth + 1);
+                    self.loop_depth -= 1;
+                    let body = body_result?;
+                    self.close(line, "count")?;
+                    Action::Range(item_name, start, end, step, direction, body)
                 }
                 ["repeat", "each", item_name, "from", parts @ ..] => {
                     if names.contains_key(item_name) {

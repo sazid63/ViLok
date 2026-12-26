@@ -1,0 +1,33 @@
+set age to 20
+if age is more than 65
+    show "Senior"
+otherwise if age is more than 17
+    show "Adult"
+otherwise
+    show "Child"
+end if
+
+set balance to 3
+repeat until balance is 0
+    set balance to balance - 1
+    show balance
+end repeat
+
+set name to ""
+if name is empty
+    show "No name"
+end if
+
+count from 1 to 3 as place
+    show place
+end count
+
+set numbers to list of 10, 20, 30
+insert 15 at position 2 of numbers
+if numbers contains 20
+    show "Found"
+end if
+
+set message to "Hello!"
+show first letter of message
+show last letter of message

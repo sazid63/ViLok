@@ -1,0 +1,5 @@
+set sentence to "red blue red green blue red"
+set words to split sentence at spaces
+show count "red" in words
+show count "blue" in words
+show count "green" in words

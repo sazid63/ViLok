@@ -70,6 +70,15 @@ fn every_example_checks_without_prompting() {
         "text-tidy.vilok",
         "menu-calculator.vilok",
         "task-composition.vilok",
+        "control-flow-candidates.vilok",
+        "text-adventure.vilok",
+        "contact-list.vilok",
+        "unit-converter.vilok",
+        "restaurant-billing.vilok",
+        "word-frequency.vilok",
+        "todo-list.vilok",
+        "payroll-demo.vilok",
+        "interactive-calculator.vilok",
     ] {
         let output = check(name);
         assert_success(&output);
@@ -138,6 +147,59 @@ fn range_control_example_runs() {
     assert_eq!(
         text(&output.stdout).lines().collect::<Vec<_>>(),
         vec!["10", "20", "30", "Total: 40", "Found 20"]
+    );
+}
+
+#[test]
+fn additional_real_world_examples_run() {
+    let adventure = run("text-adventure.vilok", b"north\n");
+    assert_success(&adventure);
+    assert!(text(&adventure.stdout).contains("old bridge"));
+
+    let contact = run("contact-list.vilok", b"");
+    assert_success(&contact);
+    assert!(text(&contact.stdout).contains("555-0102"));
+
+    let converter = run("unit-converter.vilok", b"");
+    assert_success(&converter);
+    assert!(text(&converter.stdout).contains("7.46"));
+
+    let restaurant = run("restaurant-billing.vilok", b"");
+    assert_success(&restaurant);
+    assert!(text(&restaurant.stdout).contains("Total: 34.5"));
+
+    let words = run("word-frequency.vilok", b"");
+    assert_success(&words);
+    assert_eq!(
+        text(&words.stdout).lines().collect::<Vec<_>>(),
+        vec!["3", "2", "1"]
+    );
+
+    let todo = run("todo-list.vilok", b"");
+    assert_success(&todo);
+    assert!(text(&todo.stdout).contains("Water plants"));
+
+    let payroll = run("payroll-demo.vilok", b"");
+    assert_success(&payroll);
+    assert!(text(&payroll.stdout).contains("Net: 666"));
+
+    let calculator = run("interactive-calculator.vilok", b"");
+    assert_success(&calculator);
+    assert_eq!(
+        text(&calculator.stdout).lines().collect::<Vec<_>>(),
+        vec!["25", "100"]
+    );
+}
+
+#[test]
+fn control_flow_candidate_example_runs() {
+    let output = run("control-flow-candidates.vilok", b"");
+    assert_success(&output);
+    assert_eq!(
+        text(&output.stdout).lines().collect::<Vec<_>>(),
+        vec![
+            "Adult", "2", "1", "0", "No name", "1", "2", "3", "Found", "H", "!"
+        ]
     );
 }
 

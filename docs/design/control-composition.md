@@ -18,6 +18,22 @@ repeat; `continue` starts the next condition check. Each condition check and
 step still charges the existing one-million-step budget, so a loop that never
 changes its condition eventually stops instead of hanging.
 
+## Repeat until
+
+```text
+set turn to 0
+repeat until turn is 5
+    set turn to turn + 1
+    show turn
+end repeat
+```
+
+The body runs first. ViLok then checks the condition. When the condition is
+true, the loop stops; otherwise it runs the body again. `break` stops the loop
+immediately. `continue` skips the rest of the body and checks the condition
+for the next round. This wording is implemented for maintainer review but is
+not approved language behavior.
+
 ## Constants
 
 ```text

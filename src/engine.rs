@@ -64,6 +64,16 @@ impl PartialEq for Value {
             (Self::Number(left), Self::Number(right)) => left == right,
             (Self::Text(left), Self::Text(right)) => left == right,
             (Self::Boolean(left), Self::Boolean(right)) => left == right,
+            (Self::Record(left), Self::Record(right)) => {
+                let left = left.borrow();
+                let right = right.borrow();
+                if left.len() != right.len() {
+                    return false;
+                }
+                left.iter().zip(right.iter()).all(|(left, right)| {
+                    left.name() == right.name() && left.value() == right.value()
+                })
+            }
             _ => false,
         }
     }
@@ -104,21 +114,36 @@ enum Expression<'a> {
     ListMaximum(&'a str),
     ListAverage(&'a str),
     RecordField(&'a str, &'a str),
+    RecordFields(&'a str),
     Absolute(Box<Expression<'a>>),
     Remainder(Box<Expression<'a>>, Box<Expression<'a>>),
+    Power(Box<Expression<'a>>, Box<Expression<'a>>),
+    SquareRoot(Box<Expression<'a>>),
+    Percent(Box<Expression<'a>>, Box<Expression<'a>>),
+    RoundUp(Box<Expression<'a>>),
+    RoundDown(Box<Expression<'a>>),
     Smaller(Box<Expression<'a>>, Box<Expression<'a>>),
     Larger(Box<Expression<'a>>, Box<Expression<'a>>),
     NumberFromText(Box<Expression<'a>>),
     TextFromNumber(Box<Expression<'a>>),
+    TextFromBoolean(Box<Expression<'a>>),
+    TextPad(Box<Expression<'a>>, Box<Expression<'a>>, bool),
+    ErrorMessage,
     TextLength(Box<Expression<'a>>),
     Uppercase(Box<Expression<'a>>),
     Lowercase(Box<Expression<'a>>),
     Trimmed(Box<Expression<'a>>),
+    TextRepeat(Box<Expression<'a>>, Box<Expression<'a>>),
+    TextRemove(Box<Expression<'a>>, Box<Expression<'a>>),
+    TextBefore(Box<Expression<'a>>, Box<Expression<'a>>),
+    TextAfter(Box<Expression<'a>>, Box<Expression<'a>>),
     /// Text, then the separator, or `None` to split at runs of white space.
     Split(Box<Expression<'a>>, Option<Box<Expression<'a>>>),
     Joined(&'a str, Box<Expression<'a>>),
     /// Position, then the text.
     Letter(Box<Expression<'a>>, Box<Expression<'a>>),
+    FirstLetter(Box<Expression<'a>>),
+    LastLetter(Box<Expression<'a>>),
     /// First position, last position, then the text.
     Letters(
         Box<Expression<'a>>,
@@ -163,6 +188,13 @@ enum Condition<'a> {
     Check(Comparison<'a>),
     Value(Term<'a>),
     In(Box<Expression<'a>>, &'a str),
+    Between(
+        Box<Expression<'a>>,
+        Box<Expression<'a>>,
+        Box<Expression<'a>>,
+        bool,
+    ),
+    Empty(Box<Expression<'a>>, bool),
     Not(Box<Condition<'a>>),
     All(Vec<Condition<'a>>),
     Any(Vec<Condition<'a>>),
@@ -173,18 +205,25 @@ enum Action<'a> {
     Keep(&'a str, Expression<'a>),
     RecordCreate(&'a str, Vec<RecordEntry<'a>>),
     RecordSet(&'a str, &'a str, Expression<'a>),
+    RecordClear(&'a str),
+    RecordCopy(&'a str, &'a str),
     Show(Expression<'a>),
     Ask(&'a str, Kind),
     ListAdd(&'a str, Expression<'a>),
+    ListInsert(&'a str, Term<'a>, Expression<'a>),
+    ListClear(&'a str),
     ListRemove(&'a str, Term<'a>),
     ListReplace(&'a str, Term<'a>, Expression<'a>),
     /// `replace every old with new in name` on a text name.
     TextReplace(&'a str, Expression<'a>, Expression<'a>),
     TaskAssign(&'a str, &'a str, Vec<Expression<'a>>),
+    ListMap(&'a str, &'a str, &'a str),
+    ListFilter(&'a str, &'a str, &'a str),
     ProcedureCall(&'a str, Vec<Expression<'a>>),
     If(Condition<'a>, Program<'a>, Program<'a>),
     Repeat(Expression<'a>, Program<'a>),
     RepeatWhile(Condition<'a>, Program<'a>),
+    RepeatUntil(Condition<'a>, Program<'a>),
     ForEach(&'a str, &'a str, Program<'a>),
     Range(
         &'a str,
@@ -594,6 +633,20 @@ impl Expression<'_> {
                     })
                     .map_err(Fault::skippable)
             }
+            Self::RecordFields(record_name) => {
+                let Some(Value::Record(record)) = values.get(record_name) else {
+                    unreachable!("check requires a record here")
+                };
+                let fields = record
+                    .borrow()
+                    .snapshot()
+                    .map_err(|error| Fault::skippable(error.to_string()))?;
+                let elements = fields
+                    .iter()
+                    .map(|field| ListElement::text_rc(Rc::from(field.name())))
+                    .collect::<Vec<_>>();
+                derived_list(elements, list_budget)
+            }
             Self::Absolute(expression) => {
                 let Value::Number(number) =
                     expression.evaluate(values, value_limit, list_budget)?
@@ -602,6 +655,112 @@ impl Expression<'_> {
                 };
                 number
                     .checked_abs()
+                    .map(Value::Number)
+                    .map_err(|error| Fault::skippable(decimal_error(error)))
+            }
+            Self::Power(base, exponent) => {
+                let Value::Number(base) = base.evaluate(values, value_limit, list_budget)? else {
+                    unreachable!("check requires a number here")
+                };
+                let Value::Number(exponent) =
+                    exponent.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires a number here")
+                };
+                let Some(exponent) = exponent.to_i64() else {
+                    return Err(Fault::skippable(
+                        "The power exponent must be a whole number.",
+                    ));
+                };
+                if exponent < 0 {
+                    return Err(Fault::skippable("The power exponent cannot be negative."));
+                }
+                let mut result = Decimal::parse("1").expect("1 is valid");
+                let mut remaining = exponent as u64;
+                let mut factor = base;
+                while remaining > 0 {
+                    if remaining % 2 == 1 {
+                        result = result
+                            .checked_mul(factor)
+                            .map_err(|error| Fault::skippable(decimal_error(error)))?;
+                    }
+                    remaining /= 2;
+                    if remaining > 0 {
+                        factor = factor
+                            .checked_mul(factor)
+                            .map_err(|error| Fault::skippable(decimal_error(error)))?;
+                    }
+                }
+                Ok(Value::Number(result))
+            }
+            Self::SquareRoot(expression) => {
+                let Value::Number(number) =
+                    expression.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires a number here")
+                };
+                if number.is_negative() {
+                    return Err(Fault::skippable(
+                        "A square root needs a zero or positive number.",
+                    ));
+                }
+                if number.is_zero() {
+                    return Ok(Value::Number(Decimal::ZERO));
+                }
+                let mut guess = if number > Decimal::parse("1").expect("1 is valid") {
+                    number
+                } else {
+                    Decimal::parse("1").expect("1 is valid")
+                };
+                for _ in 0..64 {
+                    let quotient = number
+                        .checked_div(guess)
+                        .map_err(|error| Fault::skippable(decimal_error(error)))?;
+                    let next = guess
+                        .checked_add(quotient)
+                        .and_then(|sum| sum.checked_div(Decimal::parse("2").expect("2 is valid")))
+                        .map_err(|error| Fault::skippable(decimal_error(error)))?;
+                    if next == guess {
+                        break;
+                    }
+                    guess = next;
+                }
+                Ok(Value::Number(guess))
+            }
+            Self::Percent(percent, value) => {
+                let (Value::Number(percent), Value::Number(value)) = (
+                    percent.evaluate(values, value_limit, list_budget)?,
+                    value.evaluate(values, value_limit, list_budget)?,
+                ) else {
+                    unreachable!("check requires numbers here")
+                };
+                percent
+                    .checked_mul(value)
+                    .and_then(|answer| {
+                        answer.checked_div(Decimal::parse("100").expect("100 is valid"))
+                    })
+                    .map(Value::Number)
+                    .map_err(|error| Fault::skippable(decimal_error(error)))
+            }
+            Self::RoundUp(expression) => {
+                let Value::Number(number) =
+                    expression.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires a number here")
+                };
+                number
+                    .round_up()
+                    .map(Value::Number)
+                    .map_err(|error| Fault::skippable(decimal_error(error)))
+            }
+            Self::RoundDown(expression) => {
+                let Value::Number(number) =
+                    expression.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires a number here")
+                };
+                number
+                    .round_down()
                     .map(Value::Number)
                     .map_err(|error| Fault::skippable(decimal_error(error)))
             }
@@ -652,6 +811,54 @@ impl Expression<'_> {
                 };
                 Ok(Value::Text(number.to_string().into()))
             }
+            Self::TextFromBoolean(expression) => {
+                let Value::Boolean(value) =
+                    expression.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires yes or no here")
+                };
+                Ok(Value::Text(if value { "yes" } else { "no" }.into()))
+            }
+            Self::TextPad(text, width, left) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                let width = width.number_value(values, value_limit, list_budget)?;
+                let Some(width) = width.to_i64() else {
+                    return Err(Fault::skippable(
+                        "Text padding needs a positive whole-number width.",
+                    ));
+                };
+                if width < 0 {
+                    return Err(Fault::skippable(
+                        "Text padding needs a positive whole-number width.",
+                    ));
+                }
+                let width = usize::try_from(width)
+                    .map_err(|_| Fault::skippable("The text padding width is too large."))?;
+                let count = text.chars().count();
+                if width <= count {
+                    return Ok(Value::Text(text));
+                }
+                let padding = " ".repeat(width - count);
+                if padding.len() + text.len() > value_limit {
+                    return Err(Fault::from(
+                        "The padded text is too large. Use a smaller width.",
+                    ));
+                }
+                let padded = if *left {
+                    format!("{padding}{text}")
+                } else {
+                    format!("{text}{padding}")
+                };
+                Ok(Value::Text(padded.into()))
+            }
+            Self::ErrorMessage => {
+                let Some(Value::Text(message)) = values.get("__vilok_error_message") else {
+                    return Err(Fault::skippable(
+                        "Use 'error message' only inside the 'otherwise' steps of 'try'.",
+                    ));
+                };
+                Ok(Value::Text(message.clone()))
+            }
             Self::TextLength(expression) => {
                 let Value::Text(text) = expression.evaluate(values, value_limit, list_budget)?
                 else {
@@ -672,6 +879,70 @@ impl Expression<'_> {
             Self::Trimmed(expression) => {
                 let text = expression.text(values, value_limit, list_budget)?;
                 Ok(Value::Text(text.trim().into()))
+            }
+            Self::TextRepeat(text, count) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                let count = count.number_value(values, value_limit, list_budget)?;
+                let Some(count) = count.to_i64() else {
+                    return Err(Fault::skippable("Use a whole-number repeat count."));
+                };
+                if count < 0 {
+                    return Err(Fault::skippable(
+                        "The text repeat count cannot be negative.",
+                    ));
+                }
+                let count = usize::try_from(count)
+                    .map_err(|_| Fault::skippable("The text repeat count is too large."))?;
+                let bytes = text
+                    .len()
+                    .checked_mul(count)
+                    .ok_or_else(|| Fault::from("The repeated text is too large."))?;
+                if bytes > value_limit {
+                    return Err(Fault::from(
+                        "The repeated text is too large. Use shorter text.",
+                    ));
+                }
+                Ok(Value::Text(text.repeat(count).into()))
+            }
+            Self::TextRemove(text, remove) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                let remove = remove.text(values, value_limit, list_budget)?;
+                if remove.is_empty() {
+                    return Err(Fault::skippable("Remove at least one character."));
+                }
+                let changed = text.replace(remove.as_ref(), "");
+                if changed.len() > value_limit {
+                    return Err(Fault::from(
+                        "The changed text is too large. Use shorter text.",
+                    ));
+                }
+                Ok(Value::Text(changed.into()))
+            }
+            Self::TextBefore(text, separator) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                let separator = separator.text(values, value_limit, list_budget)?;
+                if separator.is_empty() {
+                    return Err(Fault::skippable(
+                        "Use a separator with at least one character.",
+                    ));
+                }
+                let result = text
+                    .split_once(separator.as_ref())
+                    .map_or(text.as_ref(), |(before, _)| before);
+                Ok(Value::Text(result.to_string().into()))
+            }
+            Self::TextAfter(text, separator) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                let separator = separator.text(values, value_limit, list_budget)?;
+                if separator.is_empty() {
+                    return Err(Fault::skippable(
+                        "Use a separator with at least one character.",
+                    ));
+                }
+                let result = text
+                    .split_once(separator.as_ref())
+                    .map_or("", |(_, after)| after);
+                Ok(Value::Text(result.to_string().into()))
             }
             Self::Split(expression, separator) => {
                 let text = expression.text(values, value_limit, list_budget)?;
@@ -712,6 +983,24 @@ impl Expression<'_> {
                     letter_position(position.number_value(values, value_limit, list_budget)?)?;
                 let text = text.text(values, value_limit, list_budget)?;
                 letter_range(&text, position, position)
+            }
+            Self::FirstLetter(text) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                text.chars()
+                    .next()
+                    .map(|letter| Value::Text(letter.to_string().into()))
+                    .ok_or_else(|| {
+                        Fault::skippable("This text is empty, so it has no first letter.")
+                    })
+            }
+            Self::LastLetter(text) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                text.chars()
+                    .next_back()
+                    .map(|letter| Value::Text(letter.to_string().into()))
+                    .ok_or_else(|| {
+                        Fault::skippable("This text is empty, so it has no last letter.")
+                    })
             }
             Self::Letters(first, last, text) => {
                 let first =
@@ -1025,6 +1314,26 @@ impl Condition<'_> {
                     _ => unreachable!("check requires a list or record here"),
                 }
             }
+            Self::Between(value, lower, upper, negated) => {
+                let value = value.evaluate(values, value_limit, list_budget)?;
+                let lower = lower.evaluate(values, value_limit, list_budget)?;
+                let upper = upper.evaluate(values, value_limit, list_budget)?;
+                let (Value::Number(value), Value::Number(lower), Value::Number(upper)) =
+                    (value, lower, upper)
+                else {
+                    unreachable!("check requires numbers here");
+                };
+                let matched = value >= lower && value <= upper;
+                Ok(if *negated { !matched } else { matched })
+            }
+            Self::Empty(value, negated) => {
+                let value = value.evaluate(values, value_limit, list_budget)?;
+                let Value::Text(value) = value else {
+                    unreachable!("check requires text here");
+                };
+                let matched = value.is_empty();
+                Ok(if *negated { !matched } else { matched })
+            }
             Self::Not(condition) => Ok(!condition.evaluate(values, value_limit, list_budget)?),
             Self::All(conditions) => {
                 for condition in conditions {
@@ -1095,6 +1404,72 @@ impl<'a> Run<'a, '_> {
         }
         self.values.insert(name, value);
         Ok(())
+    }
+
+    fn call_task(&mut self, task_name: &'a str, arguments: Vec<Value>) -> Result<Value, Fault> {
+        let task = self
+            .tasks
+            .iter()
+            .find(|task| task.name == task_name)
+            .expect("checked task calls have a definition");
+        if self.task_depth >= MAX_TASK_CALL_DEPTH {
+            return Err(Fault::from("This run reached its task call-depth limit."));
+        }
+        if arguments.len() != task.parameters.len() {
+            return Err(Fault::from(
+                "This task call has the wrong number of inputs.",
+            ));
+        }
+        for (parameter, value) in task.parameters.iter().zip(&arguments) {
+            if value.kind() != parameter.kind {
+                return Err(Fault::from(format!(
+                    "Input '{}' for task '{}' has the wrong kind.",
+                    parameter.name, task.name
+                )));
+            }
+        }
+        let mut frame = HashMap::new();
+        frame
+            .try_reserve(task.parameters.len())
+            .map_err(|_| Fault::from("Not enough memory to start this task."))?;
+        for (parameter, value) in task.parameters.iter().zip(arguments) {
+            frame.insert(parameter.name, value);
+        }
+        let caller_values = std::mem::replace(&mut self.values, frame);
+        let caller_constants = std::mem::take(&mut self.constants);
+        let caller_task_frame = self.task_frame;
+        self.task_depth += 1;
+        self.task_frame = true;
+        let result = self.block(&task.body).and_then(|flow| {
+            if flow != BlockFlow::Normal {
+                return Err(Fault::from(
+                    "A task cannot leave through break or continue.",
+                ));
+            }
+            self.count(task.return_line)?;
+            let completed = self.completed;
+            let value = task
+                .return_value
+                .evaluate(&self.values, self.value_limit, &self.list_budget)
+                .map_err(|fault| Fault {
+                    why: format!(
+                        "Line {}: {} Steps completed: {completed}.",
+                        task.return_line, fault.why
+                    ),
+                    skippable: fault.skippable,
+                })?;
+            self.completed += 1;
+            Ok(value)
+        });
+        self.task_depth -= 1;
+        self.task_frame = caller_task_frame;
+        self.values = caller_values;
+        self.constants = caller_constants;
+        let value = result?;
+        if value.kind() != task.return_kind {
+            return Err(Fault::from("The task returned a value of the wrong kind."));
+        }
+        Ok(value)
     }
 
     fn write_error(&self) -> String {
@@ -1205,6 +1580,63 @@ impl<'a> Run<'a, '_> {
                     self.set_value(name, value)
                         .map_err(|why| fail(why.into()))?;
                 }
+                Action::ListMap(name, list_name, task_name) => {
+                    let elements = snapshot_list(&self.values, list_name).map_err(fail)?;
+                    let task = self
+                        .tasks
+                        .iter()
+                        .find(|task| task.name == *task_name)
+                        .expect("checked task calls have a definition");
+                    if task.parameters.len() != 1 {
+                        return Err(fail("A list mapping task needs exactly one input.".into()));
+                    }
+                    let mut mapped = Vec::new();
+                    mapped
+                        .try_reserve_exact(elements.len())
+                        .map_err(|_| fail("Not enough memory to map this list.".into()))?;
+                    for element in elements {
+                        let value = value_from_list_element(element);
+                        let mapped_value = self.call_task(task_name, vec![value])?;
+                        let element = list_element(mapped_value).map_err(|why| fail(why.into()))?;
+                        mapped.push(element);
+                    }
+                    let value = derived_list(mapped, &self.list_budget).map_err(fail)?;
+                    self.set_value(name, value)
+                        .map_err(|why| fail(why.into()))?;
+                }
+                Action::ListFilter(name, list_name, task_name) => {
+                    let elements = snapshot_list(&self.values, list_name).map_err(fail)?;
+                    let task = self
+                        .tasks
+                        .iter()
+                        .find(|task| task.name == *task_name)
+                        .expect("checked task calls have a definition");
+                    if task.parameters.len() != 1 {
+                        return Err(fail(
+                            "A list filtering task needs exactly one input.".into(),
+                        ));
+                    }
+                    if task.return_kind != Kind::Boolean {
+                        return Err(fail("A list filtering task must return yes or no.".into()));
+                    }
+                    let mut selected = Vec::new();
+                    selected
+                        .try_reserve_exact(elements.len())
+                        .map_err(|_| fail("Not enough memory to filter this list.".into()))?;
+                    for element in elements {
+                        let value = value_from_list_element(element.clone());
+                        let result = self.call_task(task_name, vec![value])?;
+                        if matches!(result, Value::Boolean(true)) {
+                            selected.push(element);
+                        }
+                    }
+                    if selected.is_empty() {
+                        return Err(fail(Fault::skippable("No items matched the filter.")));
+                    }
+                    let value = derived_list(selected, &self.list_budget).map_err(fail)?;
+                    self.set_value(name, value)
+                        .map_err(|why| fail(why.into()))?;
+                }
                 Action::RecordCreate(name, entries) => {
                     let mut specs = Vec::new();
                     let mut fields = Vec::new();
@@ -1249,6 +1681,43 @@ impl<'a> Run<'a, '_> {
                         .set_field(field, value)
                         .map_err(|error| fail(error.to_string().into()))?;
                 }
+                Action::RecordClear(name) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
+                    record_value_mut(&mut self.values, name)
+                        .borrow_mut()
+                        .clear();
+                }
+                Action::RecordCopy(name, source_name) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
+                    let source = self
+                        .values
+                        .get(source_name)
+                        .cloned()
+                        .ok_or_else(|| fail("The source record could not be found.".into()))?;
+                    let Value::Record(record) = source else {
+                        return Err(fail("The source must be a record.".into()));
+                    };
+                    let record = record.borrow();
+                    let fields = record
+                        .snapshot()
+                        .map_err(|error| fail(error.to_string().into()))?;
+                    let copied = match record.schema() {
+                        Some(schema) => Record::build_fixed(
+                            schema.clone(),
+                            &fields,
+                            RecordLimits::default(),
+                            &self.record_budget,
+                        ),
+                        None => Record::build_flexible(
+                            &fields,
+                            RecordLimits::default(),
+                            &self.record_budget,
+                        ),
+                    }
+                    .map_err(|error| fail(error.to_string().into()))?;
+                    self.set_value(name, Value::Record(Rc::new(RefCell::new(copied))))
+                        .map_err(|why| fail(why.into()))?;
+                }
                 Action::Show(expression) => {
                     let value = expression
                         .evaluate(&self.values, self.value_limit, &self.list_budget)
@@ -1278,6 +1747,40 @@ impl<'a> Run<'a, '_> {
                         .borrow_mut()
                         .add(element)
                         .map_err(|error| fail(error.to_string().into()))?;
+                }
+                Action::ListInsert(name, index, expression) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
+                    let index = match index.get(&self.values) {
+                        Value::Number(number) => number.to_i64(),
+                        _ => None,
+                    }
+                    .ok_or_else(|| {
+                        fail(Fault::skippable(
+                            "Use a positive whole number for an item position.",
+                        ))
+                    })?;
+                    if index <= 0 {
+                        return Err(fail(Fault::skippable(
+                            "Use a positive whole number for an item position.",
+                        )));
+                    }
+                    let value = expression
+                        .evaluate(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    let element = list_element(value).map_err(|why| fail(why.into()))?;
+                    let zero_index = usize::try_from(index - 1).map_err(|_| {
+                        fail(Fault::skippable(
+                            "Use a positive whole number for an item position.",
+                        ))
+                    })?;
+                    list_value_mut(&mut self.values, name)
+                        .borrow_mut()
+                        .insert(zero_index, element)
+                        .map_err(|error| fail(error.to_string().into()))?;
+                }
+                Action::ListClear(name) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
+                    list_value_mut(&mut self.values, name).borrow_mut().clear();
                 }
                 Action::ListRemove(name, index) => {
                     self.reject_constant(name).map_err(|why| fail(why.into()))?;
@@ -1481,6 +1984,20 @@ impl<'a> Run<'a, '_> {
                         BlockFlow::Break => break,
                     }
                 },
+                Action::RepeatUntil(condition, body) => loop {
+                    match self.block(body)? {
+                        BlockFlow::Normal => {}
+                        BlockFlow::Continue => {}
+                        BlockFlow::Break => break,
+                    }
+                    self.count(*line).map_err(|why| fail(why.into()))?;
+                    let matched = condition
+                        .evaluate(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    if matched {
+                        break;
+                    }
+                },
                 Action::ForEach(name, list_name, body) => {
                     let Some(Value::List(list)) = self.values.get(list_name) else {
                         unreachable!("check requires a list here")
@@ -1604,7 +2121,20 @@ impl<'a> Run<'a, '_> {
                     // Steps that finished before the failure stay done. Only a
                     // skippable failure runs the handler, and only once.
                     Err(fault) if fault.skippable => {
-                        let flow = self.block(handler)?;
+                        let previous = self.values.insert(
+                            "__vilok_error_message",
+                            Value::Text(fault.why.clone().into()),
+                        );
+                        let result = self.block(handler);
+                        match previous {
+                            Some(value) => {
+                                self.values.insert("__vilok_error_message", value);
+                            }
+                            None => {
+                                self.values.remove("__vilok_error_message");
+                            }
+                        }
+                        let flow = result?;
                         if flow != BlockFlow::Normal {
                             return Ok(flow);
                         }

@@ -1,0 +1,8 @@
+set kilometers to 12
+set miles to kilometers * 0.621371
+show round miles to 2 places
+set celsius to 20
+set ratio to 9 / 5
+set scaled to celsius * ratio
+set fahrenheit to scaled + 32
+show fahrenheit

@@ -1,0 +1,10 @@
+set answer to add_numbers using 20, 5
+show answer
+set answer to multiply_numbers using 20, 5
+show answer
+task add_numbers using left as number, right as number
+    give back left + right
+end task
+task multiply_numbers using left as number, right as number
+    give back left * right
+end task

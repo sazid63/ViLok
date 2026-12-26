@@ -1,0 +1,8 @@
+set food to 24
+set drink to 6
+set subtotal to food + drink
+set tax to 15 percent of subtotal
+set total to subtotal + tax
+show "Subtotal:" with subtotal
+show "Tax:" with tax
+show "Total:" with total

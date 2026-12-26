@@ -94,6 +94,9 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
 - The candidate numeric-range, `break`/`continue` and collection-membership
   syntax in `docs/design/control-and-membership.md` is executable but not
   approved. No wording or scope choice has been recorded in `decisions.md`.
+- Candidate `otherwise if` chains and `repeat until` loops are implemented for
+  maintainer review and have native and WASM coverage through the shared
+  engine. Their syntax and scope remain unapproved.
 
 - The remaining version 1 wording, including site and secret permissions, file types and windows. The original [command draft](https://claude.ai/artifact/8jsLoR9ZGT3yhFmfWFFcMq) and four proposed programs are separate from this preview. The original draft files were stored in the Claude project under vilok-v1.
 - Whether the file type check should be `if kind of photo is "picture"`.
@@ -121,7 +124,7 @@ Check [open PRs](https://github.com/sazid63/ViLok/pulls) and the latest session 
 
 ## Current limits
 
-The number range, lowercase name rules, list caps, depth of 32 blocks and 32 brackets, and one million steps are current implementation limits. There are no list loops, reusable functions, file commands or windows yet.
+The number range, lowercase name rules, list caps, depth of 32 blocks and 32 brackets, and one million steps are current implementation limits. Candidate loop, task, record and list features exist behind proposal-only syntax; file commands and windows remain disabled.
 
 ## Language feature status
 
@@ -138,3 +141,17 @@ The number range, lowercase name rules, list caps, depth of 32 blocks and 32 bra
 | Structured failures | `try`, `otherwise`, `end try` (approved) | Implemented | Shared Rust engine; native and WASM | [sazid63/ViLok#60](https://github.com/sazid63/ViLok/pull/60) |
 | Text operations, first slice | `length of` text, `contains`, `starts with`, `ends with`, `uppercase of`, `lowercase of` (approved) | Implemented | Shared Rust engine; native and WASM | Draft PR from `work/text-operations` |
 | Text operations, second slice | `trimmed`, `replace every ... with ... in`, `split ... at`, `joined by`, `letter N of`, `letters N through M of` (approved) | Implemented | Shared Rust engine; native and WASM | Draft PR from `work/text-operations-2`, stacked on the first slice |
+| `otherwise if` chains | `otherwise if <check>` between `if` and `otherwise` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Repeat-until loops | `repeat until <check>` ... `end repeat` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Inclusive numeric ranges | `is between 50 and 100`, `is not between 50 and 100` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Empty text checks | `is empty`, `is not empty` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Count ranges | `count from 1 to 10 as place`, `count from 10 to 1 by 2 as place` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Loop-control aliases | `stop repeating`, `skip this item` | Candidate aliases for `break` and `continue`; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| List insertion and clearing | `insert 15 at position 2 of numbers`, `clear numbers`, `numbers contains 20` | Candidate list operations; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| First and last text letters | `first letter of message`, `last letter of message` | Candidate Unicode character access; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Caught error text | `show error message` inside `otherwise` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Numeric helpers | powers, square roots, percentage, round up/down | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Text repeat/removal/extraction | repeated text, remove, before and after | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Record structural equality | `first is second` for fixed records | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| List map/filter | `map list using task`, `filter list using boolean_task` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Record copy/fields/clear | `copy of record`, `fields of record`, `clear record` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |

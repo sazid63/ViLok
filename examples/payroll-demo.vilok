@@ -1,0 +1,11 @@
+set employee to record
+name: "Maya"
+hours: 40
+hourly_rate: 18.50
+end record
+set gross_pay to hours of employee * hourly_rate of employee
+set tax to 10 percent of gross_pay
+set net_pay to gross_pay - tax
+show name of employee
+show "Gross:" with gross_pay
+show "Net:" with net_pay

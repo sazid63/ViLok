@@ -1,0 +1,6 @@
+set todos to list of "Buy milk", "Read chapter", "Call family"
+show todos
+add "Water plants" to todos
+replace item 2 of todos with "Read one chapter"
+remove item 3 from todos
+show todos

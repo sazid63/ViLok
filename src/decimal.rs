@@ -543,6 +543,40 @@ impl Decimal {
         Self::from_parts(coefficient, places)
     }
 
+    /// Rounds toward positive infinity to a whole number.
+    pub fn round_up(self) -> Result<Self, DecimalError> {
+        if self.scale == 0 {
+            return Ok(self);
+        }
+        let integer = self.coefficient / pow10(self.scale) as i128;
+        let has_fraction = self.coefficient % pow10(self.scale) as i128 != 0;
+        if has_fraction && self.coefficient > 0 {
+            let next = integer.checked_add(1).ok_or(DecimalError::ResultTooLarge)?;
+            return Self::from_parts(next, 0);
+        }
+        if has_fraction && self.coefficient < 0 {
+            return Self::from_parts(integer, 0);
+        }
+        Self::from_parts(integer, 0)
+    }
+
+    /// Rounds toward negative infinity to a whole number.
+    pub fn round_down(self) -> Result<Self, DecimalError> {
+        if self.scale == 0 {
+            return Ok(self);
+        }
+        let integer = self.coefficient / pow10(self.scale) as i128;
+        let has_fraction = self.coefficient % pow10(self.scale) as i128 != 0;
+        if has_fraction && self.coefficient < 0 {
+            let previous = integer.checked_sub(1).ok_or(DecimalError::ResultTooSmall)?;
+            return Self::from_parts(previous, 0);
+        }
+        if has_fraction && self.coefficient > 0 {
+            return Self::from_parts(integer, 0);
+        }
+        Self::from_parts(integer, 0)
+    }
+
     /// Checked negation.
     pub fn checked_neg(self) -> Result<Self, DecimalError> {
         if self.coefficient == 0 {

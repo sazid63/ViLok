@@ -1,0 +1,9 @@
+show "You enter a small forest."
+ask for text as choice
+if lowercase of choice is "north"
+    show "You find an old bridge."
+otherwise if lowercase of choice is "south"
+    show "You reach a quiet cottage."
+otherwise
+    show "You wait beside the forest path."
+end if

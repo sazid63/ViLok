@@ -81,6 +81,16 @@ end try
 
 If a step inside `try` fails, such as dividing by zero or asking for a missing item, ViLok skips the rest of the `try` steps and runs the `otherwise` steps. Steps that already ran stay done. `otherwise` is required, so a failure is never silent. Running out of steps or output, or a closed answer box, still stops the program.
 
+A candidate `error message` value is available only inside `otherwise`:
+
+```text
+try
+    set amount to number from answer
+otherwise
+    show error message
+end try
+```
+
 ## Change the quiz
 
 Open `examples/quiz.vilok`. Change the question to `What is 6 + 6?`, the expected answer to `12`, and the hint to `The answer is 12.` Save the file. From the repository folder, run `cargo run -- run examples/quiz.vilok`.
@@ -156,3 +166,110 @@ end repeat
 checks a full comparison or yes/no value before each round. `break` and
 `continue` keep their nearest-loop behavior. See
 [the control composition candidate](design/control-composition.md).
+
+As another candidate, `repeat until` runs the body, then checks a full
+comparison or yes/no value:
+
+```text
+set balance to 3
+repeat until balance is 0
+    set balance to balance - 1
+end repeat
+```
+
+An executable candidate for additional choices is `otherwise if`:
+
+```text
+if age is more than 65
+    show "Senior"
+otherwise if age is more than 17
+    show "Adult"
+otherwise
+    show "Child"
+end if
+```
+
+Use one exact `otherwise if` chain and close the whole chain once with
+`end if`. It is implemented for maintainer review and is not approved syntax.
+
+Two more condition candidates are available for review:
+
+```text
+if score is between 50 and 100
+    show "Passed"
+end if
+
+if name is not empty
+    show name
+end if
+```
+
+`between` includes both limits. `is empty` and `is not empty` currently work
+on text.
+
+A candidate range-wording slice also reads naturally:
+
+```text
+count from 1 to 10 as place
+    show place
+end count
+
+count from 10 to 1 by 2 as place
+    show place
+end count
+```
+
+Inside candidate ranges, `stop repeating` leaves the loop and `skip this item`
+continues at the next item. `break` and `continue` remain available aliases.
+
+Candidate list insertion, clearing and natural membership can be combined:
+
+```text
+set numbers to list of 10, 20, 30
+insert 15 at position 2 of numbers
+if numbers contains 20
+    show "Found"
+end if
+clear numbers
+show length of numbers
+```
+
+Candidate Unicode-safe first and last character access:
+
+```text
+set message to "Hello!"
+show first letter of message
+show last letter of message
+```
+
+Candidate numeric and text helpers:
+
+```text
+show 2 to the power of 3
+show square root of 81
+show 15 percent of 200
+show round 12.567 up
+show round 12.567 down
+
+set repeated to "Ha" repeated 3 times
+set clean to remove "a" from "banana"
+show before "-" in "Ada-Lovelace"
+show after "-" in "Ada-Lovelace"
+```
+
+Candidate list transformation with typed tasks:
+
+```text
+set doubled to map numbers using double
+set large to filter numbers using at_least_two
+```
+
+Candidate record and text helpers:
+
+```text
+set copied to copy of product
+show fields of product
+clear product
+show padded left "Ada" to 5
+show text from yes
+```
