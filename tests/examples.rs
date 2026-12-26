@@ -68,6 +68,8 @@ fn every_example_checks_without_prompting() {
         "task-list-calculator.vilok",
         "list-search.vilok",
         "text-tidy.vilok",
+        "menu-calculator.vilok",
+        "task-composition.vilok",
     ] {
         let output = check(name);
         assert_success(&output);
@@ -308,4 +310,21 @@ fn text_tidy_example_sorts_searches_and_skips_a_missing_file() {
     let missing = text(&missing.stdout);
     assert!(missing.contains("2 names contain TXT"), "{missing}");
     assert_eq!(last_line(&missing), Some("pick: There is no file number 9"));
+}
+
+#[test]
+fn round_three_examples_run() {
+    let menu = run("menu-calculator.vilok", b"1\n5\n2\n3\n4\n");
+    assert_success(&menu);
+    let menu = text(&menu.stdout);
+    assert!(menu.contains("Total: 5"), "{menu}");
+    assert!(menu.contains("Total: 2"), "{menu}");
+    assert_eq!(last_line(&menu), Some("choice: Final total: 2"));
+
+    let task = run("task-composition.vilok", b"");
+    assert_success(&task);
+    assert_eq!(
+        text(&task.stdout).lines().collect::<Vec<_>>(),
+        vec!["Result: 7"]
+    );
 }

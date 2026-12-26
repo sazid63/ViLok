@@ -26,6 +26,7 @@ Everything in this folder is a **proposal** waiting for Sajid, except what [deci
 | [Text operations](text-operations.md) | Approved text operations plus proposed trim, replace, split, join and substring forms |
 | [Control and membership](control-and-membership.md) | Proposed numeric ranges, `break`, `continue` and collection membership checks |
 | [List data processing](data-processing.md) | Candidate derived-list expressions, numeric summaries and collection task inputs |
+| [Control composition](control-composition.md) | Candidate repeat-while, constants, task composition and procedures |
 | [Next language package](next-language-package.md) | Constants, ranges, lists of records, `repeat while`, optional values and modules |
 | [Desktop apps](desktop-apps.md) | Windows, boxes, buttons, `when` |
 | [AI generation rules](ai-generation-rules.md) | Rules, common mistakes and evaluation tasks for AI-written ViLok |

@@ -1,0 +1,25 @@
+keep exit_choice to 4
+set choice to 0
+set total to 0
+
+repeat while choice is not exit_choice
+    show "1 add, 2 subtract, 4 exit"
+    ask for a number as choice
+    if choice is 1
+        ask for a number as amount
+        set total to total + amount
+        show "Total:" with total
+    otherwise
+        if choice is 2
+            ask for a number as amount
+            set total to total - amount
+            show "Total:" with total
+        otherwise
+            if choice is not 4
+                show "Choose 1, 2 or 4."
+            end if
+        end if
+    end if
+end repeat
+
+show "Final total:" with total

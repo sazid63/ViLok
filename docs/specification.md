@@ -264,6 +264,21 @@ inclusive and must exist. Numeric summaries require a text-free numeric list.
 These operations use existing list, text and step budgets. Optional values,
 collection task calls and module resolution remain partial or proposed.
 
+## Candidate repeat-while, constants and composed tasks
+
+```ebnf
+constant      = "keep" name ("as" scalar_type)? "to" expression ;
+repeat_while  = "repeat" "while" condition NEWLINE block "end" "repeat" ;
+procedure_call = "do" name [ "using" expression { "," expression } ] ;
+```
+
+`keep` requires a new name and makes later assignment or mutation an error.
+A repeat-while condition is evaluated before every round and must be a yes/no
+value or full comparison. The existing one-million-step limit terminates a
+non-progressing loop. Task calls may compose acyclic tasks; direct and indirect
+cycles are rejected at check time. Procedures end without `give back` and run
+through `do`; they have private frames and cannot change caller names.
+
 ## Candidate control and collection checks
 
 The following grammar is implemented for maintainer review but is not yet a

@@ -1,0 +1,11 @@
+set answer to outer using 3
+show "Result:" with answer
+
+task outer using value as number
+set doubled to inner using value
+give back doubled + 1
+end task
+
+task inner using value as number
+give back value * 2
+end task
