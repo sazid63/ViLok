@@ -1,0 +1,7 @@
+set scores to list of 10, 20, 30
+set result to average_scores using scores
+show "Average:" with result
+
+task average_scores using values as list of number
+give back average of values
+end task

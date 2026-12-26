@@ -2,7 +2,9 @@ mod parser;
 
 use crate::budget::{self, AnswerError, AnswerReader, Budgets, LimitedWriter};
 use crate::decimal::{Decimal, DecimalError};
-use crate::list::{ElementKind, IterationError, List, ListElement, ListLimits, RunBudget};
+use crate::list::{
+    ElementKind, IterationError, List, ListElement, ListItem, ListLimits, RunBudget,
+};
 use crate::record::{FieldSpec, Record, RecordLimits, RecordRunBudget, RecordSchema, RecordValue};
 
 use std::cell::RefCell;
@@ -89,6 +91,18 @@ enum Expression<'a> {
     List(Vec<Term<'a>>),
     ListLength(&'a str),
     ListItem(&'a str, Term<'a>),
+    ListCopy(&'a str),
+    ListReverse(&'a str),
+    ListCombine(&'a str, &'a str),
+    ListSort(&'a str),
+    ListUnique(&'a str),
+    ListRange(&'a str, Term<'a>, Term<'a>),
+    ListPosition(Box<Expression<'a>>, &'a str),
+    ListCount(Box<Expression<'a>>, &'a str),
+    ListSum(&'a str),
+    ListMinimum(&'a str),
+    ListMaximum(&'a str),
+    ListAverage(&'a str),
     RecordField(&'a str, &'a str),
     Absolute(Box<Expression<'a>>),
     Remainder(Box<Expression<'a>>, Box<Expression<'a>>),
@@ -302,6 +316,30 @@ fn number_from_text_error(error: DecimalError) -> String {
     }
 }
 
+fn snapshot_list(values: &Values, name: &str) -> Result<Vec<ListElement>, Fault> {
+    let Some(Value::List(list)) = values.get(name) else {
+        unreachable!("check requires a list here");
+    };
+    list.borrow()
+        .snapshot()
+        .map_err(|error| Fault::from(error.to_string()))
+}
+
+fn derived_list(elements: Vec<ListElement>, list_budget: &RunBudget) -> Result<Value, Fault> {
+    let mut list = List::new(ListLimits::default(), list_budget);
+    for element in elements {
+        list.add(element)
+            .map_err(|error| Fault::from(error.to_string()))?;
+    }
+    Ok(Value::List(Rc::new(RefCell::new(list))))
+}
+
+fn numeric_element(element: &ListElement) -> Option<Decimal> {
+    element
+        .as_decimal()
+        .or_else(|| element.as_number().map(Decimal::from))
+}
+
 fn checked_math(sign: Sign, left: Decimal, right: Decimal) -> Result<Decimal, &'static str> {
     match sign {
         Sign::Add => left.checked_add(right).map_err(decimal_error),
@@ -393,6 +431,144 @@ impl Expression<'_> {
                 let index = checked_list_index(index, list.len()).map_err(Fault::skippable)?;
                 let item = list.get(index).map_err(|error| error.to_string())?.clone();
                 Ok(value_from_list_element(item))
+            }
+            Self::ListCopy(name) => {
+                let elements = snapshot_list(values, name)?;
+                derived_list(elements, list_budget)
+            }
+            Self::ListReverse(name) => {
+                let mut elements = snapshot_list(values, name)?;
+                elements.reverse();
+                derived_list(elements, list_budget)
+            }
+            Self::ListCombine(left, right) => {
+                let mut elements = snapshot_list(values, left)?;
+                elements.extend(snapshot_list(values, right)?);
+                derived_list(elements, list_budget)
+            }
+            Self::ListSort(name) => {
+                let mut elements = snapshot_list(values, name)?;
+                let kind = elements.first().and_then(ListElement::kind);
+                match kind {
+                    Some(ElementKind::Text) => {
+                        elements.sort_by(|left, right| left.as_text().cmp(&right.as_text()))
+                    }
+                    Some(ElementKind::Number) => elements.sort_by_key(numeric_element),
+                    Some(ElementKind::Decimal) => elements.sort_by_key(numeric_element),
+                    Some(ElementKind::Boolean) | None => {
+                        return Err(Fault::skippable(
+                            "Only text or numeric lists can be sorted.",
+                        ));
+                    }
+                }
+                derived_list(elements, list_budget)
+            }
+            Self::ListUnique(name) => {
+                let elements = snapshot_list(values, name)?;
+                let mut unique = Vec::new();
+                unique
+                    .try_reserve_exact(elements.len())
+                    .map_err(|_| Fault::from("Not enough memory to copy this list."))?;
+                for element in elements {
+                    if !unique.contains(&element) {
+                        unique.push(element);
+                    }
+                }
+                derived_list(unique, list_budget)
+            }
+            Self::ListRange(name, start, end) => {
+                let elements = snapshot_list(values, name)?;
+                let start = list_index(start.number(values)).map_err(Fault::skippable)?;
+                let end = list_index(end.number(values)).map_err(Fault::skippable)?;
+                if start > end {
+                    return Err(Fault::skippable(
+                        "The first item position is after the last item position.",
+                    ));
+                }
+                let len = elements.len();
+                let start = checked_list_index(start, len).map_err(Fault::skippable)?;
+                let end = checked_list_index(end, len).map_err(Fault::skippable)?;
+                derived_list(elements[start..=end].to_vec(), list_budget)
+            }
+            Self::ListPosition(value, name) => {
+                let wanted = value.evaluate(values, value_limit, list_budget)?;
+                let wanted = list_element(wanted).map_err(Fault::from)?;
+                let elements = snapshot_list(values, name)?;
+                let position = elements
+                    .iter()
+                    .position(|element| element == &wanted)
+                    .map_or(0, |index| index + 1);
+                Ok(Value::Number(Decimal::from(position as i64)))
+            }
+            Self::ListCount(value, name) => {
+                let wanted = value.evaluate(values, value_limit, list_budget)?;
+                let wanted = list_element(wanted).map_err(Fault::from)?;
+                let elements = snapshot_list(values, name)?;
+                let count = elements
+                    .iter()
+                    .filter(|element| *element == &wanted)
+                    .count();
+                Ok(Value::Number(Decimal::from(count as i64)))
+            }
+            Self::ListSum(name) => {
+                let elements = snapshot_list(values, name)?;
+                let mut total = Decimal::ZERO;
+                for element in &elements {
+                    let number = numeric_element(element)
+                        .ok_or_else(|| Fault::skippable("Only numeric lists can be summed."))?;
+                    total = total
+                        .checked_add(number)
+                        .map_err(|error| Fault::skippable(decimal_error(error)))?;
+                }
+                Ok(Value::Number(total))
+            }
+            Self::ListMinimum(name) => {
+                let elements = snapshot_list(values, name)?;
+                let mut minimum = None;
+                for element in &elements {
+                    let number = numeric_element(element)
+                        .ok_or_else(|| Fault::skippable("Only numeric lists have a minimum."))?;
+                    minimum = Some(minimum.map_or(number, |current: Decimal| current.min(number)));
+                }
+                minimum
+                    .map(Value::Number)
+                    .ok_or_else(|| Fault::skippable("This list is empty, so there is no minimum."))
+            }
+            Self::ListMaximum(name) => {
+                let elements = snapshot_list(values, name)?;
+                let mut maximum = None;
+                for element in &elements {
+                    let number = numeric_element(element)
+                        .ok_or_else(|| Fault::skippable("Only numeric lists have a maximum."))?;
+                    maximum = Some(maximum.map_or(number, |current: Decimal| current.max(number)));
+                }
+                maximum
+                    .map(Value::Number)
+                    .ok_or_else(|| Fault::skippable("This list is empty, so there is no maximum."))
+            }
+            Self::ListAverage(name) => {
+                let elements = snapshot_list(values, name)?;
+                if elements.is_empty() {
+                    return Err(Fault::skippable(
+                        "This list is empty, so there is no average.",
+                    ));
+                }
+                let mut total = Decimal::ZERO;
+                for element in &elements {
+                    let number = numeric_element(element)
+                        .ok_or_else(|| Fault::skippable("Only numeric lists have an average."))?;
+                    total = total
+                        .checked_add(number)
+                        .map_err(|error| Fault::skippable(decimal_error(error)))?;
+                }
+                let count = Decimal::from(
+                    i64::try_from(elements.len())
+                        .map_err(|_| Fault::from("This list is too long to average."))?,
+                );
+                total
+                    .checked_div(count)
+                    .map(Value::Number)
+                    .map_err(|error| Fault::skippable(decimal_error(error)))
             }
             Self::RecordField(record_name, field_name) => {
                 let Some(Value::Record(record)) = values.get(record_name) else {

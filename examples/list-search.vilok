@@ -1,0 +1,10 @@
+set prices to list of 12.5, 30, 8.25, 30
+set location to position of 30 in prices
+
+if location is 0
+    show "No matching price"
+otherwise
+    show "First matching position:" with location
+end if
+
+show "Matches:" with count 30 in prices

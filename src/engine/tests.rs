@@ -1470,3 +1470,63 @@ if \"grade\" is in product\nshow \"wrong\"\notherwise\nshow \"no grade\"\nend if
         "Record key checks need text",
     );
 }
+
+#[test]
+fn candidate_list_data_processing_expressions() {
+    let source = "set scores to list of 40, 90, 40, 70\n\
+set location to position of 90 in scores\n\
+set match_count to count 40 in scores\n\
+set middle to items 2 through 3 of scores\n\
+set score_copy to copy of scores\n\
+set backwards to reverse scores\n\
+set in_order to sorted scores\n\
+set no_duplicates to unique scores\n\
+set combined to combine scores with middle\n\
+show location\n\
+show match_count\n\
+show middle\n\
+show score_copy\n\
+show backwards\n\
+show in_order\n\
+show no_duplicates\n\
+show combined\n\
+show sum of scores\n\
+show minimum of scores\n\
+show maximum of scores\n\
+show average of scores";
+    assert_eq!(
+        run(source, ""),
+        "2\n2\n90, 40\n40, 90, 40, 70\n70, 40, 90, 40\n40, 40, 70, 90\n40, 90, 70\n40, 90, 40, 70, 90, 40\n240\n40\n90\n60\n",
+    );
+
+    rejects(
+        "set names to list of \"Maya\", \"Asha\"\nset found to sum of names",
+        "'sum of' works only on numeric lists",
+    );
+    rejects(
+        "set names to list of \"Maya\"\nset found to count 1 in names",
+        "The counted value must match",
+    );
+    let out_of_range =
+        check("set scores to list of 1, 2\nset part to items 3 through 4 of scores").unwrap();
+    let error = out_of_range
+        .run(&mut &b""[..], &mut Vec::new())
+        .unwrap_err();
+    assert!(error.contains("Item number 3"));
+}
+
+#[test]
+fn candidate_tasks_accept_collection_inputs_and_results() {
+    let source = "set scores to list of 40, 90, 70\n\
+set backwards to reverse_scores using scores\n\
+show backwards\n\
+task reverse_scores using values as list of number\n\
+give back reverse values\n\
+end task";
+    assert_eq!(run(source, ""), "70, 90, 40\n");
+
+    rejects(
+        "set names to list of \"Maya\"\nset result to reverse_scores using names\ntask reverse_scores using values as list of number\ngive back reverse values\nend task",
+        "Input 'values' for task 'reverse_scores' must be lists",
+    );
+}

@@ -1,0 +1,6 @@
+set expenses to list of 18.5, 42, 9.75, 20
+
+show "Expense count:" with length of expenses
+show "Total:" with sum of expenses
+show "Average:" with average of expenses
+show "Largest:" with maximum of expenses

@@ -241,6 +241,29 @@ These are temporary implementation limits, not language rules (see docs/state.md
 | A name set to different kinds on two `if` paths is unusable after `end if` | Accidental, rare |
 | No list iteration, functions, file commands or windows | Not built yet |
 
+## Candidate list processing expressions
+
+The following forms are implemented for review:
+
+```ebnf
+derived_list = "copy" "of" list_name
+             | "reverse" list_name
+             | "combine" list_name "with" list_name
+             | "sorted" list_name
+             | "unique" list_name
+             | "items" number "through" number "of" list_name ;
+search       = ("position" "of" expression "in" list_name)
+             | ("count" expression "in" list_name) ;
+summary      = ("sum" | "minimum" | "maximum" | "average") "of" list_name ;
+```
+
+Derived lists are separate values. Search and count require exact kind matches.
+Position is one-based and returns `0` for no match. Sorting uses exact text or
+number ordering. Unique values retain first occurrence order. Range bounds are
+inclusive and must exist. Numeric summaries require a text-free numeric list.
+These operations use existing list, text and step budgets. Optional values,
+collection task calls and module resolution remain partial or proposed.
+
 ## Candidate control and collection checks
 
 The following grammar is implemented for maintainer review but is not yet a

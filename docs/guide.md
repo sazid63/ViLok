@@ -118,3 +118,25 @@ Ranges count upward by default and accept `down to` or a positive `by` step.
 `continue` skips the rest of the current loop round. `break` leaves the nearest
 loop. Both are errors outside a loop. See
 [the implementation candidate](design/control-and-membership.md).
+
+## Candidate list processing
+
+The following derived-list forms are executable proposals, not approved syntax:
+
+```text
+set prices to list of 12.5, 30, 8.25
+set location to position of 30 in prices
+set matches to count 30 in prices
+set selected to items 1 through 2 of prices
+set ordered to sorted prices
+show sum of prices
+show minimum of prices
+show maximum of prices
+show average of prices
+```
+
+`position` returns `0` when no item matches. Item positions start at `1`, so
+`0` is outside the list and is always missing for this operation. Copies,
+reverse, combine, sort and unique operations make separate bounded lists.
+Text and numeric kinds cannot be mixed. See
+[the list-processing candidate](design/data-processing.md).

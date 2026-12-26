@@ -147,6 +147,9 @@ show moved
 
 ## Open questions
 
+- Whether to approve candidate list-derived expressions and collection task
+  inputs from `docs/design/data-processing.md`. A candidate optional-value
+  representation, list-of-record kind and module model remain proposals.
 - Whether to approve numeric ranges, `break`, `continue` and `value is in
   collection` wording and scope. A candidate implementation is documented in
   [control and membership](design/control-and-membership.md); it is not an

@@ -83,6 +83,10 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
 
 ## Waiting on Sajid
 
+- The candidate list-processing expressions and collection task inputs in
+  `docs/design/data-processing.md` are executable but not approved. Optional
+  values, record schemas and modules remain proposals only.
+
 - The candidate numeric-range, `break`/`continue` and collection-membership
   syntax in `docs/design/control-and-membership.md` is executable but not
   approved. No wording or scope choice has been recorded in `decisions.md`.

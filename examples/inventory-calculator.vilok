@@ -1,0 +1,18 @@
+set pencil to record
+name: "Pencil"
+stock: 12
+unit_price: 2.5
+end record
+
+set notebook to record
+name: "Notebook"
+stock: 7
+unit_price: 4
+end record
+
+set pencil_value to 12 * 2.5
+set notebook_value to 7 * 4
+set inventory_total to pencil_value + notebook_value
+show "Pencil stock value:" with pencil_value
+show "Notebook stock value:" with notebook_value
+show "Inventory total:" with inventory_total
