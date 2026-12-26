@@ -145,3 +145,5 @@ The number range, lowercase name rules, list caps, depth of 32 blocks and 32 bra
 | Repeat-until loops | `repeat until <check>` ... `end repeat` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
 | Inclusive numeric ranges | `is between 50 and 100`, `is not between 50 and 100` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
 | Empty text checks | `is empty`, `is not empty` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Count ranges | `count from 1 to 10 as place`, `count from 10 to 1 by 2 as place` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Loop-control aliases | `stop repeating`, `skip this item` | Candidate aliases for `break` and `continue`; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |

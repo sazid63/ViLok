@@ -2221,10 +2221,28 @@ impl<'a> Parser<'a> {
                     }
                     Action::Break
                 }
+                ["stop", "repeating"] => {
+                    if self.loop_depth == 0 {
+                        return Err(
+                            "Write 'stop repeating' only inside a repeat, range or for each loop."
+                                .into(),
+                        );
+                    }
+                    Action::Break
+                }
                 ["continue"] => {
                     if self.loop_depth == 0 {
                         return Err(
                             "Write 'continue' only inside a repeat, range or for each loop.".into(),
+                        );
+                    }
+                    Action::Continue
+                }
+                ["skip", "this", "item"] => {
+                    if self.loop_depth == 0 {
+                        return Err(
+                            "Write 'skip this item' only inside a repeat, range or for each loop."
+                                .into(),
                         );
                     }
                     Action::Continue
@@ -2598,6 +2616,101 @@ impl<'a> Parser<'a> {
                     let body = body_result?;
                     self.close(line, "repeat")?;
                     Action::RepeatUntil(condition, body)
+                }
+                ["count", "from", parts @ ..] => {
+                    let direction_words =
+                        if let Some(down) = parts.iter().position(|word| *word == "down") {
+                            let after_down = &parts[down + 1..];
+                            let Some(to) = after_down.iter().position(|word| *word == "to") else {
+                                return Err("Write 'count from 5 down to 1 as number'.".into());
+                            };
+                            (
+                                RangeDirection::Descending,
+                                &parts[..down],
+                                &after_down[to + 1..],
+                            )
+                        } else {
+                            let Some(to) = parts.iter().position(|word| *word == "to") else {
+                                return Err("Write 'count from 1 to 10 as number'.".into());
+                            };
+                            (RangeDirection::Ascending, &parts[..to], &parts[to + 1..])
+                        };
+                    let (mut direction, start_parts, tail) = direction_words;
+                    if start_parts.is_empty() || tail.is_empty() {
+                        return Err("Add a start and end number to this count.".into());
+                    }
+
+                    let Some(as_index) = tail.iter().position(|word| *word == "as") else {
+                        return Err(
+                            "Add 'as' and a name, like 'count from 1 to 10 as number'.".into()
+                        );
+                    };
+                    if as_index + 1 != tail.len() - 1 {
+                        return Err("Write 'count from 1 to 10 as number'.".into());
+                    }
+                    let item_name = tail[as_index + 1];
+                    if names.contains_key(item_name) {
+                        return Err(format!(
+                            "Choose a new name for this count item; '{item_name}' is already in use."
+                        ));
+                    }
+                    let end_and_step = &tail[..as_index];
+                    let (end_parts, step) =
+                        if let Some(by) = end_and_step.iter().position(|word| *word == "by") {
+                            (&end_and_step[..by], Some(&end_and_step[by + 1..]))
+                        } else {
+                            (end_and_step, None)
+                        };
+                    if end_parts.is_empty() {
+                        return Err("Add an end number after 'to'.".into());
+                    }
+
+                    let (start, start_kind) = expression(start_parts, names)?;
+                    let (end, end_kind) = expression(end_parts, names)?;
+                    if start_kind != Kind::Number || end_kind != Kind::Number {
+                        return Err("Count starts and ends must be numbers.".into());
+                    }
+                    if matches!(direction, RangeDirection::Ascending)
+                        && let (
+                            Expression::Single(Term::Literal(Value::Number(start))),
+                            Expression::Single(Term::Literal(Value::Number(end))),
+                        ) = (&start, &end)
+                        && start > end
+                    {
+                        direction = RangeDirection::Descending;
+                    }
+                    let step = if let Some(step_parts) = step {
+                        if step_parts.is_empty() {
+                            return Err("Add a positive whole-number step after 'by'.".into());
+                        }
+                        let (step, step_kind) = expression(step_parts, names)?;
+                        if step_kind != Kind::Number {
+                            return Err("The count step must be a whole number.".into());
+                        }
+                        step
+                    } else {
+                        Expression::Single(Term::Literal(Value::Number(
+                            Decimal::parse("1").expect("1 is valid decimal syntax"),
+                        )))
+                    };
+                    if let Expression::Single(Term::Literal(Value::Number(number))) = &start
+                        && !number.is_whole()
+                    {
+                        return Err("The count start must be a whole number.".into());
+                    }
+                    if let Expression::Single(Term::Literal(Value::Number(number))) = &end
+                        && !number.is_whole()
+                    {
+                        return Err("The count end must be a whole number.".into());
+                    }
+                    let mut range_names = names.clone();
+                    define(&mut range_names, item_name, Kind::Number)?;
+                    self.loop_depth += 1;
+                    let body_result = self.block(&mut range_names, depth + 1);
+                    self.loop_depth -= 1;
+                    let body = body_result?;
+                    self.close(line, "count")?;
+                    Action::Range(item_name, start, end, step, direction, body)
                 }
                 ["repeat", "each", item_name, "from", parts @ ..] => {
                     if names.contains_key(item_name) {

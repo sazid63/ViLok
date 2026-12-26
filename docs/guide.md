@@ -196,3 +196,18 @@ end if
 
 `between` includes both limits. `is empty` and `is not empty` currently work
 on text.
+
+A candidate range-wording slice also reads naturally:
+
+```text
+count from 1 to 10 as place
+    show place
+end count
+
+count from 10 to 1 by 2 as place
+    show place
+end count
+```
+
+Inside candidate ranges, `stop repeating` leaves the loop and `skip this item`
+continues at the next item. `break` and `continue` remain available aliases.

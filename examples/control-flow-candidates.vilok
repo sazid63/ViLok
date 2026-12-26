@@ -17,3 +17,7 @@ set name to ""
 if name is empty
     show "No name"
 end if
+
+count from 1 to 3 as place
+    show place
+end count

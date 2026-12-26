@@ -1559,6 +1559,25 @@ fn candidate_repeat_until_supports_checked_conditions_and_control_flow() {
 }
 
 #[test]
+fn candidate_count_ranges_support_aliases_and_loop_control_words() {
+    assert_eq!(
+        run(
+            "count from 1 to 5 as place\nshow place\nend count\ncount from 5 to 1 by 2 as place\nshow place\nend count",
+            "",
+        ),
+        "1\n2\n3\n4\n5\n5\n3\n1\n",
+    );
+
+    assert_eq!(
+        run(
+            "count from 1 to 5 as place\nif place is 2\nskip this item\nend if\nif place is 4\nstop repeating\nend if\nshow place\nend count",
+            "",
+        ),
+        "1\n3\n",
+    );
+}
+
+#[test]
 fn candidate_otherwise_if_supports_nested_chains() {
     assert_eq!(
         run(
