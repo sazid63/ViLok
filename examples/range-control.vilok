@@ -1,0 +1,18 @@
+set scores to list of 10, 20, 30
+set total to 0
+
+repeat each place from 1 to 3
+    show item place of scores
+    if place is 2
+        continue
+    end if
+    set total to total + item place of scores
+    if place is 3
+        break
+    end if
+end repeat
+
+show "Total:" with total
+if 20 is in scores
+    show "Found 20"
+end if

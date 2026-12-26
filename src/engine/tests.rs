@@ -1396,3 +1396,77 @@ fn record_checking_rejects_invalid_fields_and_implicit_aliases() {
     );
     rejects("set empty to record\nend record", "Add at least one field");
 }
+
+#[test]
+fn proposed_numeric_ranges_support_steps_skip_break_and_break_scope() {
+    assert_eq!(
+        run(
+            "repeat each day from 1 to 5\n\
+show day\n\
+end repeat\n\
+repeat each day from 5 down to 1 by 2\n\
+show day\n\
+end repeat",
+            "",
+        ),
+        "1\n2\n3\n4\n5\n5\n3\n1\n",
+    );
+
+    assert_eq!(
+        run(
+            "repeat each n from 1 to 5\n\
+if n is 2\ncontinue\nend if\n\
+if n is 4\nbreak\nend if\n\
+show n\n\
+end repeat",
+            "",
+        ),
+        "1\n3\n",
+    );
+
+    rejects("break", "Write 'break' only inside");
+    rejects(
+        "repeat 2 times\ncontinue\nend repeat\ncontinue",
+        "Write 'continue' only inside",
+    );
+
+    let zero = check("repeat each n from 1 to 3 by 0\nshow n\nend repeat").unwrap();
+    let error = zero.run(&mut &b""[..], &mut Vec::new()).unwrap_err();
+    assert!(error.contains("The range step must be more than zero"));
+
+    let decimal = check("repeat each n from 1 to 2 by 0.5\nshow n\nend repeat").unwrap();
+    let error = decimal.run(&mut &b""[..], &mut Vec::new()).unwrap_err();
+    assert!(error.contains("The range step must be a whole number"));
+
+    let overflow = check(
+        "repeat each n from 9223372036854775806 to 9223372036854775807 by 2\nshow n\nend repeat",
+    )
+    .unwrap();
+    let error = overflow.run(&mut &b""[..], &mut Vec::new()).unwrap_err();
+    assert!(error.contains("The range step overflowed"));
+}
+
+#[test]
+fn proposed_membership_checks_lists_and_record_fields() {
+    assert_eq!(
+        run(
+            "set names to list of \"Maya\", \"Asha\"\n\
+if \"Maya\" is in names\nshow \"found\"\nend if\n\
+if \"Sam\" is in names\nshow \"wrong\"\notherwise\nshow \"missing\"\nend if\n\
+set product to record\nname: \"Notebook\"\nquantity: 3\nend record\n\
+if \"name\" is in product\nshow \"has name\"\nend if\n\
+if \"grade\" is in product\nshow \"wrong\"\notherwise\nshow \"no grade\"\nend if",
+            "",
+        ),
+        "found\nmissing\nhas name\nno grade\n",
+    );
+
+    rejects(
+        "set names to list of \"Maya\"\nif 1 is in names\nshow \"wrong\"\nend if",
+        "This list holds text",
+    );
+    rejects(
+        "set product to record\nname: \"Notebook\"\nend record\nif 1 is in product\nshow \"wrong\"\nend if",
+        "Record key checks need text",
+    );
+}

@@ -113,6 +113,19 @@ enum Expression<'a> {
     ),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RangeDirection {
+    Ascending,
+    Descending,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BlockFlow {
+    Normal,
+    Break,
+    Continue,
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum ComparisonOp {
     Is,
@@ -135,6 +148,7 @@ struct Comparison<'a> {
 enum Condition<'a> {
     Check(Comparison<'a>),
     Value(Term<'a>),
+    In(Box<Expression<'a>>, &'a str),
     Not(Box<Condition<'a>>),
     All(Vec<Condition<'a>>),
     Any(Vec<Condition<'a>>),
@@ -155,6 +169,16 @@ enum Action<'a> {
     If(Condition<'a>, Program<'a>, Program<'a>),
     Repeat(Expression<'a>, Program<'a>),
     ForEach(&'a str, &'a str, Program<'a>),
+    Range(
+        &'a str,
+        Expression<'a>,
+        Expression<'a>,
+        Expression<'a>,
+        RangeDirection,
+        Program<'a>,
+    ),
+    Break,
+    Continue,
     /// `try` ... `otherwise` ... `end try`: skip a failed step and run the other block.
     Try(Program<'a>, Program<'a>),
 }
@@ -799,6 +823,22 @@ impl Condition<'_> {
         match self {
             Self::Check(comparison) => comparison.evaluate(values, value_limit, list_budget),
             Self::Value(term) => Ok(matches!(term.get(values), Value::Boolean(true))),
+            Self::In(value, target) => {
+                let value = value.evaluate(values, value_limit, list_budget)?;
+                match values.get(target) {
+                    Some(Value::List(list)) => {
+                        let item = list_element(value).map_err(Fault::from)?;
+                        Ok(list.borrow().contains(&item))
+                    }
+                    Some(Value::Record(record)) => {
+                        let Value::Text(field) = value else {
+                            unreachable!("check requires text for a record field");
+                        };
+                        Ok(record.borrow().contains(field.as_ref()))
+                    }
+                    _ => unreachable!("check requires a list or record here"),
+                }
+            }
             Self::Not(condition) => Ok(!condition.evaluate(values, value_limit, list_budget)?),
             Self::All(conditions) => {
                 for condition in conditions {
@@ -939,7 +979,7 @@ impl<'a> Run<'a, '_> {
         Ok(())
     }
 
-    fn block(&mut self, program: &Program<'a>) -> Result<(), Fault> {
+    fn block(&mut self, program: &Program<'a>) -> Result<BlockFlow, Fault> {
         for Step { line, action } in &program.steps {
             let completed = self.completed;
             let fail = |fault: Fault| Fault {
@@ -1098,7 +1138,12 @@ impl<'a> Run<'a, '_> {
                     let caller_task_frame = self.task_frame;
                     self.task_depth += 1;
                     self.task_frame = true;
-                    let result = self.block(&task.body).and_then(|()| {
+                    let result = self.block(&task.body).and_then(|flow| {
+                        if flow != BlockFlow::Normal {
+                            return Err(Fault::from(
+                                "A task cannot leave through break or continue.",
+                            ));
+                        }
                         self.count(task.return_line)?;
                         let completed = self.completed;
                         let value = task
@@ -1128,7 +1173,10 @@ impl<'a> Run<'a, '_> {
                     let matched = condition
                         .evaluate(&self.values, self.value_limit, &self.list_budget)
                         .map_err(fail)?;
-                    self.block(if matched { yes } else { no })?;
+                    let flow = self.block(if matched { yes } else { no })?;
+                    if flow != BlockFlow::Normal {
+                        return Ok(flow);
+                    }
                 }
                 Action::Repeat(times, body) => {
                     let total = times
@@ -1151,7 +1199,11 @@ impl<'a> Run<'a, '_> {
                         if round > 0 {
                             self.count(*line)?;
                         }
-                        self.block(body)?;
+                        match self.block(body)? {
+                            BlockFlow::Normal => {}
+                            BlockFlow::Continue => continue,
+                            BlockFlow::Break => break,
+                        }
                     }
                 }
                 Action::ForEach(name, list_name, body) => {
@@ -1159,9 +1211,17 @@ impl<'a> Run<'a, '_> {
                         unreachable!("check requires a list here")
                     };
                     let list = Rc::clone(list);
+                    enum VisitFlow {
+                        Break,
+                        Fault(Fault),
+                    }
                     let result = list.borrow().try_for_each(|item| {
-                        self.set_value(name, value_from_list_element(item.clone()))?;
-                        self.block(body)
+                        self.set_value(name, value_from_list_element(item.clone()))
+                            .map_err(|why| VisitFlow::Fault(why.into()))?;
+                        match self.block(body).map_err(VisitFlow::Fault)? {
+                            BlockFlow::Normal | BlockFlow::Continue => Ok(()),
+                            BlockFlow::Break => Err(VisitFlow::Break),
+                        }
                     });
                     self.values.remove(name);
                     match result {
@@ -1169,9 +1229,84 @@ impl<'a> Run<'a, '_> {
                         Err(IterationError::Budget(error)) => {
                             return Err(fail(error.to_string().into()));
                         }
-                        Err(IterationError::Visit(error)) => return Err(error),
+                        Err(IterationError::Visit(VisitFlow::Break)) => {}
+                        Err(IterationError::Visit(VisitFlow::Fault(error))) => return Err(error),
                     }
                 }
+                Action::Range(name, start, end, step, direction, body) => {
+                    let start = start
+                        .evaluate(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    let end = end
+                        .evaluate(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    let step = step
+                        .evaluate(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    let (Value::Number(start), Value::Number(end), Value::Number(step)) =
+                        (start, end, step)
+                    else {
+                        unreachable!("check requires whole numbers here");
+                    };
+                    let Some(mut current) = start.to_i64() else {
+                        return Err(fail(Fault::skippable(
+                            "The range start must be a whole number.",
+                        )));
+                    };
+                    let Some(end) = end.to_i64() else {
+                        return Err(fail(Fault::skippable(
+                            "The range end must be a whole number.",
+                        )));
+                    };
+                    let Some(step) = step.to_i64() else {
+                        return Err(fail(Fault::skippable(
+                            "The range step must be a whole number.",
+                        )));
+                    };
+                    if step <= 0 {
+                        return Err(fail(Fault::skippable(
+                            "The range step must be more than zero. Use a positive step.",
+                        )));
+                    }
+                    loop {
+                        let in_range = match direction {
+                            RangeDirection::Ascending => current <= end,
+                            RangeDirection::Descending => current >= end,
+                        };
+                        if !in_range {
+                            break;
+                        }
+                        self.set_value(
+                            name,
+                            Value::Number(
+                                Decimal::parse(&current.to_string())
+                                    .expect("i64 range is valid decimal syntax"),
+                            ),
+                        )
+                        .map_err(|why| fail(why.into()))?;
+                        match self.block(body)? {
+                            BlockFlow::Normal => {}
+                            BlockFlow::Continue => {}
+                            BlockFlow::Break => break,
+                        }
+                        if current == end {
+                            break;
+                        }
+                        let next = match direction {
+                            RangeDirection::Ascending => current.checked_add(step),
+                            RangeDirection::Descending => current.checked_sub(step),
+                        };
+                        let Some(next) = next else {
+                            return Err(fail(Fault::skippable(
+                                "The range step overflowed the supported number range.",
+                            )));
+                        };
+                        current = next;
+                    }
+                    self.values.remove(name);
+                }
+                Action::Break => return Ok(BlockFlow::Break),
+                Action::Continue => return Ok(BlockFlow::Continue),
                 Action::TextReplace(name, old, new) => {
                     let old = old
                         .text(&self.values, self.value_limit, &self.list_budget)
@@ -1188,16 +1323,22 @@ impl<'a> Run<'a, '_> {
                         .map_err(|why| fail(why.into()))?;
                 }
                 Action::Try(body, handler) => match self.block(body) {
-                    Ok(()) => {}
+                    Ok(BlockFlow::Normal) => {}
+                    Ok(flow) => return Ok(flow),
                     // Steps that finished before the failure stay done. Only a
                     // skippable failure runs the handler, and only once.
-                    Err(fault) if fault.skippable => self.block(handler)?,
+                    Err(fault) if fault.skippable => {
+                        let flow = self.block(handler)?;
+                        if flow != BlockFlow::Normal {
+                            return Ok(flow);
+                        }
+                    }
                     Err(fault) => return Err(fault),
                 },
             }
             self.completed += 1;
         }
-        Ok(())
+        Ok(BlockFlow::Normal)
     }
 }
 
@@ -1242,7 +1383,7 @@ impl<'a> Program<'a> {
             task_depth: 0,
             task_frame: false,
         };
-        run.block(self).map_err(|fault| fault.why)
+        run.block(self).map(|_| ()).map_err(|fault| fault.why)
     }
 }
 

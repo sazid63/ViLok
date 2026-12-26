@@ -147,6 +147,10 @@ show moved
 
 ## Open questions
 
+- Whether to approve numeric ranges, `break`, `continue` and `value is in
+  collection` wording and scope. A candidate implementation is documented in
+  [control and membership](design/control-and-membership.md); it is not an
+  approved language rule.
 - The full list of commands in version 1. A draft exists and is waiting for Sajid's approval: https://claude.ai/artifact/8jsLoR9ZGT3yhFmfWFFcMq
 - Whether to approve the draft list-loop syntax, scope and mutation rules in [bounded-lists.md](design/bounded-lists.md#draft-for-each-source-proposal). The implementation remains a proposal until Sajid decides.
 - The remaining permission details include saved grants, deletion recovery, websites and secrets.
