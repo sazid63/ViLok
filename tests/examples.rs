@@ -60,6 +60,7 @@ fn every_example_checks_without_prompting() {
         "decimal.vilok",
         "list-basics.vilok",
         "record-basics.vilok",
+        "try-basics.vilok",
     ] {
         let output = check(name);
         assert_success(&output);
@@ -194,4 +195,23 @@ fn practice_stops_at_eof_without_showing_a_score() {
     assert!(!output.status.success());
     assert!(text(&output.stderr).contains("Input ended."));
     assert!(!text(&output.stdout).contains("Your score out of 3:"));
+}
+
+#[test]
+fn candidate_try_example_skips_failed_steps() {
+    let shared = run("try-basics.vilok", b"3\n2\n");
+    assert_success(&shared);
+    let shared = text(&shared.stdout);
+    assert!(shared.contains("Each person pays 10"), "{shared}");
+    assert!(shared.contains("You picked coffee"), "{shared}");
+
+    let skipped = run("try-basics.vilok", b"0\n7\n");
+    assert_success(&skipped);
+    let skipped = text(&skipped.stdout);
+    assert!(
+        skipped.contains("Nobody to split with, so one person pays 30"),
+        "{skipped}"
+    );
+    assert!(skipped.contains("There is no drink number 7"), "{skipped}");
+    assert_eq!(last_line(&skipped), Some("Done."));
 }

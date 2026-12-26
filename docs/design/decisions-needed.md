@@ -86,6 +86,7 @@ choices is approved yet.
 - **Alternative:** A suffix such as `move file to "Pictures" or skip`. Shorter, but easy to miss when reading.
 - **Build:** Medium.
 - **Security:** Can't catch check-time mistakes, first-run refusals or the step limit.
+- **Candidate:** a working implementation is on `work/try-otherwise-candidate`, with the open choices listed in [error handling](error-handling.md#candidate-implementation-not-approved). Not approved.
 
 ### 12. File permission verbs (decided)
 

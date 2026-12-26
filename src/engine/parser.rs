@@ -81,6 +81,7 @@ const RESERVED: &[&str] = &[
     "add",
     "remove",
     "replace",
+    "try",
 ];
 
 fn is_valid_name(name: &str) -> bool {
@@ -1282,6 +1283,31 @@ fn is_note_line(trimmed: &str) -> bool {
             .is_some_and(char::is_whitespace)
 }
 
+/// After two paths join, keep only the names that both paths set to the same
+/// kind (and, for records, the fields both paths agree on).
+fn keep_names_set_on_both_paths<'a>(names: &mut Names<'a>, first: &Names<'a>, second: &Names<'a>) {
+    for (&name, &kind) in &first.kinds {
+        if second.get(name) == Some(&kind) {
+            names.insert(name, kind);
+            if kind == Kind::Record
+                && let (Some(first_fields), Some(second_fields)) = (
+                    first.record_fields.get(name),
+                    second.record_fields.get(name),
+                )
+            {
+                let common = first_fields
+                    .iter()
+                    .filter_map(|(&field, &field_kind)| {
+                        (second_fields.get(field) == Some(&field_kind))
+                            .then_some((field, field_kind))
+                    })
+                    .collect();
+                names.record_fields.insert(name, common);
+            }
+        }
+    }
+}
+
 struct Parser<'a> {
     lines: std::iter::Peekable<std::vec::IntoIter<(usize, Vec<&'a str>)>>,
     line: usize,
@@ -1296,14 +1322,15 @@ impl<'a> Parser<'a> {
             self.lines.next();
             return Ok(());
         }
-        if kind == "if"
+        if matches!(kind, "if" | "try")
             && let Some((line, words)) = self.lines.peek()
             && words == &["otherwise"]
         {
             self.line = *line;
-            return Err(
-                "Use 'otherwise' only once in an 'if'; close the block with 'end if'.".into(),
-            );
+            let article = if kind == "if" { "an" } else { "a" };
+            return Err(format!(
+                "Use 'otherwise' only once in {article} '{kind}'; close the block with 'end {kind}'."
+            ));
         }
         self.line = opener;
         Err(format!(
@@ -1675,28 +1702,43 @@ impl<'a> Parser<'a> {
                         }
                     };
                     self.close(line, "if")?;
-                    // Only names set on both paths are safe after the choice.
-                    for (&name, &kind) in &yes_names.kinds {
-                        if no_names.get(name) == Some(&kind) {
-                            names.insert(name, kind);
-                            if kind == Kind::Record
-                                && let (Some(yes_fields), Some(no_fields)) = (
-                                    yes_names.record_fields.get(name),
-                                    no_names.record_fields.get(name),
-                                )
-                            {
-                                let common = yes_fields
-                                    .iter()
-                                    .filter_map(|(&field, &field_kind)| {
-                                        (no_fields.get(field) == Some(&field_kind))
-                                            .then_some((field, field_kind))
-                                    })
-                                    .collect();
-                                names.record_fields.insert(name, common);
-                            }
-                        }
-                    }
+                    keep_names_set_on_both_paths(names, &yes_names, &no_names);
                     Action::If(cond, yes, no)
+                }
+                ["try"] => {
+                    // Candidate syntax for open question 11. Both blocks start
+                    // from the names known before 'try': the 'try' steps may
+                    // stop at any line, so the 'otherwise' steps cannot rely
+                    // on anything the 'try' steps set.
+                    let mut try_names = names.clone();
+                    let body = self.block(&mut try_names, depth + 1)?;
+                    let Some(&(handler_line, _)) = self
+                        .lines
+                        .peek()
+                        .filter(|(_, words)| words == &["otherwise"])
+                    else {
+                        self.line = line;
+                        return Err("Add 'otherwise' and the steps to run if a step fails, then close with 'end try'. A 'try' without 'otherwise' would hide failures.".into());
+                    };
+                    if body.steps.is_empty() {
+                        self.line = line;
+                        return Err("Put the steps to try between 'try' and 'otherwise'.".into());
+                    }
+                    self.lines.next();
+                    let mut handler_names = names.clone();
+                    let handler = self.block(&mut handler_names, depth + 1)?;
+                    if handler.steps.is_empty() {
+                        self.line = handler_line;
+                        return Err("Add at least one step after 'otherwise', like 'show \"That did not work.\"', so a failure is never silent.".into());
+                    }
+                    self.close(line, "try")?;
+                    keep_names_set_on_both_paths(names, &try_names, &handler_names);
+                    Action::Try(body, handler)
+                }
+                ["try", ..] => {
+                    return Err(
+                        "Write 'try' on its own line, with the steps to try under it.".into(),
+                    );
                 }
                 ["repeat", parts @ ..] if parts.last() == Some(&"times") => {
                     if parts.len() == 1 {
