@@ -1,6 +1,6 @@
 # Error handling and recovery
 
-Proposal, not decided. Keeps the **decided** rule: when a step fails, ViLok stops and explains what failed, what was already done and how to fix it, and a program can opt in to skipping failures.
+The `try` block below was **approved on 2026-12-26** (see [decisions.md](../decisions.md#handling-a-failure-with-try)). The message shape and the other ideas here are still proposals. Keeps the **decided** rule: when a step fails, ViLok stops and explains what failed, what was already done and how to fix it, and a program can opt in to skipping failures.
 
 ## What works today
 
@@ -89,10 +89,9 @@ The checker should name both ends of a broken block, as in "Close the 'repeat' f
 
 ## Candidate implementation (not approved)
 
-Branch `work/try-otherwise-candidate` connects the `try` proposal above to the
-real parser and runner so it can be tried before Sajid decides question 11.
-It is not part of the guide or the specification. If Sajid picks other words
-or rules, only the parser arm and the tests change.
+**Update, 2026-12-26:** Sajid merged this in PR #60 and approved it as
+written here. The heading keeps its name so older links still work. The
+"Choices for Sajid" below are settled by that decision.
 
 ### What the candidate accepts
 

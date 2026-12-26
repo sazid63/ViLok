@@ -428,7 +428,7 @@ pub fn is_note_line(line: &str) -> bool {
 /// True when pressing Enter after this line should add one indentation step.
 pub fn should_indent_after(line: &str) -> bool {
     let trimmed = line.trim();
-    if trimmed == "otherwise" {
+    if trimmed == "otherwise" || trimmed == "try" {
         return true;
     }
     if let Some(rest) = trimmed.strip_prefix("if")

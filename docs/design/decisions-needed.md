@@ -2,7 +2,7 @@
 
 The 15 questions that matter most, in the order that unblocks interpreter work. Each has a recommendation, but none is decided until it's recorded in [decisions.md](../decisions.md).
 
-**Questions 1 to 7 were approved on 2026-12-26** and are recorded in decisions.md. They're kept below for the reasoning. Questions 8 and 9 were resolved for [a later release](../decisions.md#decimal-arithmetic). Question 10's initial source-language list slice and question 12 were [resolved](../decisions.md#bounded-list-source-syntax). Empty-list construction, iteration and mutation-during-iteration remain open; questions 11 and 13 to 15 remain open.
+**Questions 1 to 7 were approved on 2026-12-26** and are recorded in decisions.md. They're kept below for the reasoning. Questions 8 and 9 were resolved for [a later release](../decisions.md#decimal-arithmetic). Question 10's initial source-language list slice and question 12 were [resolved](../decisions.md#bounded-list-source-syntax). Question 11 was [decided](../decisions.md#handling-a-failure-with-try) with `try` ... `otherwise` ... `end try`. Empty-list construction, iteration and mutation-during-iteration remain open; questions 13 to 15 remain open.
 
 ### 1. Comparison words
 
@@ -80,13 +80,16 @@ being read. See the
 the full candidate rules and the snapshot-iteration alternative. None of these
 choices is approved yet.
 
-### 11. Handling a failure
+### 11. Handling a failure (decided)
+
+Decided on 2026-12-26: see [decisions.md](../decisions.md#handling-a-failure-with-try).
+
 
 - **Recommended:** `try` ... `otherwise` ... `end try`, with `otherwise` required. Example in [error handling](error-handling.md).
 - **Alternative:** A suffix such as `move file to "Pictures" or skip`. Shorter, but easy to miss when reading.
 - **Build:** Medium.
 - **Security:** Can't catch check-time mistakes, first-run refusals or the step limit.
-- **Candidate:** a working implementation is on `work/try-otherwise-candidate`, with the open choices listed in [error handling](error-handling.md#candidate-implementation-not-approved). Not approved.
+- **Built:** merged in PR #60; the rules are in [error handling](error-handling.md#candidate-implementation-not-approved).
 
 ### 12. File permission verbs (decided)
 

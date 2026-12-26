@@ -1,4 +1,3 @@
-note Candidate syntax: 'try' and 'otherwise' wait for Sajid's decision.
 note Splits a bill and keeps going when nobody is there to pay.
 set bill to 30
 ask for a number as people

@@ -21,7 +21,7 @@ fn rejects(source: &str, message: &str) {
 fn misplaced_otherwise_keeps_line_number_across_blank_crlf_lines() {
     rejects(
         "show \"before\"\r\n\r\nask for text as name\r\notherwise\r\n",
-        "Line 4: Check the matching 'if', 'repeat' or 'for each'",
+        "Line 4: Check the matching 'if', 'repeat', 'for each' or 'try'",
     );
 }
 
@@ -343,7 +343,7 @@ fn names_the_right_word_for_common_slips() {
     );
     rejects(
         "if 1 is 1\nshow 1\nend",
-        "Line 3: Write 'end if', 'end repeat' or 'end for'.",
+        "Line 3: Write 'end if', 'end repeat', 'end for' or 'end try'.",
     );
     rejects(
         "repeat 2 times\nendrepeat",

@@ -1,6 +1,6 @@
 use super::{content::is_note_line, escape_html, json_string};
 
-const BLOCK_WORDS: &[&str] = &["if", "otherwise", "repeat", "times"];
+const BLOCK_WORDS: &[&str] = &["if", "otherwise", "repeat", "times", "try"];
 const CMD_WORDS: &[&str] = &["set", "show", "ask", "add", "remove", "replace"];
 const OP_WORDS: &[&str] = &[
     "to", "from", "is", "not", "more", "less", "than", "at", "least", "most", "and", "or", "with",
@@ -155,7 +155,9 @@ pub fn tokenize_line(line: &str) -> Vec<Token> {
                     k += 1;
                 }
                 let clause = text_of(&chars[closing_start..k]);
-                if matches!(clause.as_str(), "if" | "repeat" | "record") && k > closing_start {
+                if matches!(clause.as_str(), "if" | "repeat" | "record" | "try")
+                    && k > closing_start
+                {
                     tokens.push(Token {
                         kind: "block",
                         text: text_of(&chars[i..k]),

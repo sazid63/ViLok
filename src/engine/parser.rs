@@ -44,10 +44,10 @@ const QUOTE_HELP: &str =
     "Use straight double quotes, like \"Hello\". Replace the curly quotes around the text.";
 const BRACKET_HELP: &str = "Add brackets to show which part comes first, like a + (b - c).";
 const DIAGNOSTIC_NAME_LIMIT: usize = 32;
-const COMMANDS: [&str; 11] = [
-    "set", "show", "ask", "if", "repeat", "for", "add", "remove", "replace", "note", "task",
+const COMMANDS: [&str; 12] = [
+    "set", "show", "ask", "if", "repeat", "for", "try", "add", "remove", "replace", "note", "task",
 ];
-const START_WORDS: &str = "Start with 'set', 'show', 'ask', 'if', 'repeat', 'for', 'add', 'remove', 'replace', 'note' or 'task'.";
+const START_WORDS: &str = "Start with 'set', 'show', 'ask', 'if', 'repeat', 'for', 'try', 'add', 'remove', 'replace', 'note' or 'task'.";
 const RESERVED: &[&str] = &[
     "set",
     "to",
@@ -1154,7 +1154,7 @@ fn near_miss(tokens: &[&str]) -> String {
     if lower != first
         && matches!(
             lower.as_str(),
-            "set" | "show" | "ask" | "if" | "repeat" | "otherwise" | "end" | "note"
+            "set" | "show" | "ask" | "if" | "repeat" | "try" | "otherwise" | "end" | "note"
         )
     {
         return format!("Commands are lowercase. Write '{lower}'.");
@@ -1706,7 +1706,7 @@ impl<'a> Parser<'a> {
                     Action::If(cond, yes, no)
                 }
                 ["try"] => {
-                    // Candidate syntax for open question 11. Both blocks start
+                    // Approved on 2026-12-26 (question 11). Both blocks start
                     // from the names known before 'try': the 'try' steps may
                     // stop at any line, so the 'otherwise' steps cannot rely
                     // on anything the 'try' steps set.
@@ -1831,17 +1831,18 @@ impl<'a> Parser<'a> {
                 }
                 ["repeat", ..] => return Err("Try 'repeat 3 times'.".into()),
                 ["end"] => {
-                    return Err("Write 'end if', 'end repeat' or 'end for'.".into());
+                    return Err("Write 'end if', 'end repeat', 'end for' or 'end try'.".into());
                 }
                 ["otherwise", ..] => {
                     return Err(
-                        "Check the matching 'if', 'repeat' or 'for each' above this line. Use 'otherwise' inside an 'if', like 'if age is 18'."
+                        "Check the matching 'if', 'repeat', 'for each' or 'try' above this line. Use 'otherwise' inside an 'if', like 'if age is 18', or inside a 'try'."
                             .into(),
                     );
                 }
                 ["end", ..] => {
                     return Err(
-                        "Check the matching 'if', 'repeat' or 'for each' above this line.".into(),
+                        "Check the matching 'if', 'repeat', 'for each' or 'try' above this line."
+                            .into(),
                     );
                 }
                 _ => {
