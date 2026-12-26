@@ -65,6 +65,8 @@ end if
 
 `length of` counts the letters in text (or the items in a list). Check text with `contains`, `starts with` and `ends with`; capital letters matter, so use `lowercase of` or `uppercase of` on both sides to ignore them. Accented letters count as one letter each.
 
+Tidy and take apart text the same way: `trimmed answer` drops spaces at both ends, `replace every "cat" with "dog" in story` changes all matches, `split row at ","` and `split sentence at spaces` make a list, `words joined by ", "` makes text again, and `letter 1 of name` or `letters 2 through 4 of name` pick letters, counting from 1. A letter number past the end is an error, and `try` can catch it.
+
 ## Skip a failed step
 
 ```text
@@ -89,7 +91,7 @@ Type `12` to see `Correct!`. Run it again and type `10` to see the hint. Try `ex
 
 Run `vilok check hello.vilok`, then `vilok run hello.vilok`. From source, use `cargo run --` in place of `vilok`.
 
-This preview supports only the commands above. Names use lowercase English letters with `_` only between letters; the named words (`set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `try`, `contains`, `starts`, `ends`, `uppercase`, `lowercase`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`) are reserved. Text fits on one line without double quotes inside it. A program can nest 32 blocks and 32 brackets and run up to one million steps.
+This preview supports only the commands above. Names use lowercase English letters with `_` only between letters; the named words (`set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `try`, `contains`, `starts`, `ends`, `uppercase`, `lowercase`, `trimmed`, `every`, `split`, `spaces`, `joined`, `letter`, `letters`, `through`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`) are reserved. Text fits on one line without double quotes inside it. A program can nest 32 blocks and 32 brackets and run up to one million steps.
 
 ## Candidate control and membership syntax
 

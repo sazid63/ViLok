@@ -99,6 +99,18 @@ enum Expression<'a> {
     TextLength(Box<Expression<'a>>),
     Uppercase(Box<Expression<'a>>),
     Lowercase(Box<Expression<'a>>),
+    Trimmed(Box<Expression<'a>>),
+    /// Text, then the separator, or `None` to split at runs of white space.
+    Split(Box<Expression<'a>>, Option<Box<Expression<'a>>>),
+    Joined(&'a str, Box<Expression<'a>>),
+    /// Position, then the text.
+    Letter(Box<Expression<'a>>, Box<Expression<'a>>),
+    /// First position, last position, then the text.
+    Letters(
+        Box<Expression<'a>>,
+        Box<Expression<'a>>,
+        Box<Expression<'a>>,
+    ),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,6 +163,8 @@ enum Action<'a> {
     ListAdd(&'a str, Expression<'a>),
     ListRemove(&'a str, Term<'a>),
     ListReplace(&'a str, Term<'a>, Expression<'a>),
+    /// `replace every old with new in name` on a text name.
+    TextReplace(&'a str, Expression<'a>, Expression<'a>),
     TaskAssign(&'a str, &'a str, Vec<Expression<'a>>),
     If(Condition<'a>, Program<'a>, Program<'a>),
     Repeat(Expression<'a>, Program<'a>),
@@ -469,8 +483,183 @@ impl Expression<'_> {
                 let upper = matches!(self, Self::Uppercase(_));
                 change_case(&text, upper, value_limit).map(|text| Value::Text(text.into()))
             }
+            Self::Trimmed(expression) => {
+                let text = expression.text(values, value_limit, list_budget)?;
+                Ok(Value::Text(text.trim().into()))
+            }
+            Self::Split(expression, separator) => {
+                let text = expression.text(values, value_limit, list_budget)?;
+                let separator = match separator {
+                    Some(separator) => Some(separator.text(values, value_limit, list_budget)?),
+                    None => None,
+                };
+                split_text(&text, separator.as_deref(), list_budget)
+            }
+            Self::Joined(name, separator) => {
+                let separator = separator.text(values, value_limit, list_budget)?;
+                let Some(Value::List(list)) = values.get(name) else {
+                    unreachable!("check requires a list here")
+                };
+                let list = list.borrow();
+                let mut joined = String::new();
+                for index in 0..list.len() {
+                    let item = list.get(index).map_err(|error| error.to_string())?;
+                    let piece = value_from_list_element(item.clone()).as_text(value_limit)?;
+                    let extra = if index > 0 { separator.len() } else { 0 };
+                    if joined
+                        .len()
+                        .saturating_add(extra)
+                        .saturating_add(piece.len())
+                        > value_limit
+                    {
+                        return Err("The joined text is too large. Use shorter text.".into());
+                    }
+                    if index > 0 {
+                        joined.push_str(&separator);
+                    }
+                    joined.push_str(&piece);
+                }
+                Ok(Value::Text(joined.into()))
+            }
+            Self::Letter(position, text) => {
+                let position =
+                    letter_position(position.number_value(values, value_limit, list_budget)?)?;
+                let text = text.text(values, value_limit, list_budget)?;
+                letter_range(&text, position, position)
+            }
+            Self::Letters(first, last, text) => {
+                let first =
+                    letter_position(first.number_value(values, value_limit, list_budget)?)?;
+                let last = letter_position(last.number_value(values, value_limit, list_budget)?)?;
+                if last < first {
+                    return Err(Fault::skippable(format!(
+                        "Letters {first} through {last} run backwards. Put the smaller number first."
+                    )));
+                }
+                let text = text.text(values, value_limit, list_budget)?;
+                letter_range(&text, first, last)
+            }
         }
     }
+}
+
+impl Expression<'_> {
+    fn text(
+        &self,
+        values: &Values,
+        value_limit: usize,
+        list_budget: &RunBudget,
+    ) -> Result<Rc<str>, Fault> {
+        let Value::Text(text) = self.evaluate(values, value_limit, list_budget)? else {
+            unreachable!("check requires text here")
+        };
+        Ok(text)
+    }
+
+    fn number_value(
+        &self,
+        values: &Values,
+        value_limit: usize,
+        list_budget: &RunBudget,
+    ) -> Result<Decimal, Fault> {
+        let Value::Number(number) = self.evaluate(values, value_limit, list_budget)? else {
+            unreachable!("check requires a number here")
+        };
+        Ok(number)
+    }
+}
+
+/// A letter number: a positive whole number, counted from 1.
+fn letter_position(number: Decimal) -> Result<usize, Fault> {
+    match number.to_i64().and_then(|n| usize::try_from(n).ok()) {
+        Some(position) if position >= 1 && number.is_whole() => Ok(position),
+        _ => Err(Fault::skippable(
+            "Use a positive whole number for a letter number, like 1.",
+        )),
+    }
+}
+
+/// Characters `first` through `last` (counted from 1, both included).
+///
+/// The result is a slice of the original text, so it can never be larger
+/// than the text it came from.
+fn letter_range(text: &str, first: usize, last: usize) -> Result<Value, Fault> {
+    let length = text.chars().count();
+    if last > length {
+        return Err(Fault::skippable(format!(
+            "This text has {length} letters, so there is no letter {last}."
+        )));
+    }
+    let start = text
+        .char_indices()
+        .nth(first - 1)
+        .map_or(text.len(), |(i, _)| i);
+    let end = text.char_indices().nth(last).map_or(text.len(), |(i, _)| i);
+    Ok(Value::Text(text[start..end].into()))
+}
+
+/// Splits text into a bounded list of text.
+///
+/// `None` splits at runs of white space and skips empty pieces. A separator
+/// keeps empty pieces between separators. Lists cannot be empty, so text with
+/// no words is a failure a `try` can catch. List caps stop the run.
+fn split_text(
+    text: &str,
+    separator: Option<&str>,
+    list_budget: &RunBudget,
+) -> Result<Value, Fault> {
+    if separator == Some("") {
+        return Err(Fault::skippable(
+            "Split at something with at least one character, like \",\".",
+        ));
+    }
+    let mut list = List::new(ListLimits::default(), list_budget);
+    let mut add = |piece: &str| -> Result<(), Fault> {
+        let element = ListElement::text(piece).map_err(|error| error.to_string())?;
+        list.add(element).map_err(|error| error.to_string())?;
+        Ok(())
+    };
+    match separator {
+        Some(separator) => text.split(separator).try_for_each(&mut add)?,
+        None => text.split_whitespace().try_for_each(&mut add)?,
+    }
+    if list.is_empty() {
+        return Err(Fault::skippable(
+            "This text has no words, so there is no list to make.",
+        ));
+    }
+    Ok(Value::List(Rc::new(RefCell::new(list))))
+}
+
+/// Replaces every match of `old` in `text`, left to right, in one pass.
+///
+/// The result is built piece by piece and stops with the joined-text budget
+/// message before it grows past `value_limit`.
+fn replace_every(text: &str, old: &str, new: &str, value_limit: usize) -> Result<String, Fault> {
+    if old.is_empty() {
+        return Err(Fault::skippable(
+            "Look for at least one character to replace.",
+        ));
+    }
+    let mut changed = String::new();
+    let mut push = |piece: &str| -> Result<(), Fault> {
+        if changed.len().saturating_add(piece.len()) > value_limit {
+            return Err("The changed text is too large. Use shorter text.".into());
+        }
+        changed
+            .try_reserve(piece.len())
+            .map_err(|_| "Not enough memory to change this text.".to_string())?;
+        changed.push_str(piece);
+        Ok(())
+    };
+    let mut rest = text;
+    while let Some(found) = rest.find(old) {
+        push(&rest[..found])?;
+        push(new)?;
+        rest = &rest[found + old.len()..];
+    }
+    push(rest)?;
+    Ok(changed)
 }
 
 /// Changes the case of every character with Rust's standard Unicode rules.
@@ -1118,6 +1307,21 @@ impl<'a> Run<'a, '_> {
                 }
                 Action::Break => return Ok(BlockFlow::Break),
                 Action::Continue => return Ok(BlockFlow::Continue),
+                Action::TextReplace(name, old, new) => {
+                    let old = old
+                        .text(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    let new = new
+                        .text(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    let Some(Value::Text(current)) = self.values.get(name) else {
+                        unreachable!("check requires text here")
+                    };
+                    let changed =
+                        replace_every(current, &old, &new, self.value_limit).map_err(fail)?;
+                    self.set_value(name, Value::Text(changed.into()))
+                        .map_err(|why| fail(why.into()))?;
+                }
                 Action::Try(body, handler) => match self.block(body) {
                     Ok(BlockFlow::Normal) => {}
                     Ok(flow) => return Ok(flow),

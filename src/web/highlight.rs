@@ -4,7 +4,8 @@ const BLOCK_WORDS: &[&str] = &["if", "otherwise", "repeat", "times", "try"];
 const CMD_WORDS: &[&str] = &["set", "show", "ask", "add", "remove", "replace"];
 const OP_WORDS: &[&str] = &[
     "to", "from", "is", "in", "not", "more", "less", "than", "at", "least", "most", "and", "or",
-    "with", "down", "by", "break", "continue", "contains", "starts", "ends",
+    "with", "down", "by", "break", "continue", "contains", "starts", "ends", "joined", "every",
+    "through", "spaces",
 ];
 const KW_WORDS: &[&str] = &[
     "for",
@@ -21,6 +22,10 @@ const KW_WORDS: &[&str] = &[
     "record",
     "uppercase",
     "lowercase",
+    "trimmed",
+    "split",
+    "letter",
+    "letters",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]

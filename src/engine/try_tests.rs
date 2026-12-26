@@ -80,7 +80,7 @@ fn a_failure_inside_a_nested_block_is_caught() {
 
 #[test]
 fn a_task_failure_is_caught_and_the_caller_keeps_its_values() {
-    let source = "set total to 7\ntry\n    set share to split using 10, 0\notherwise\n    show \"total is still\" with total\nend try\ntask split using amount as number, people as number\n    give back amount / people\nend task";
+    let source = "set total to 7\ntry\n    set share to share_out using 10, 0\notherwise\n    show \"total is still\" with total\nend try\ntask share_out using amount as number, people as number\n    give back amount / people\nend task";
     assert_eq!(run(source, ""), "total is still 7\n");
 }
 
