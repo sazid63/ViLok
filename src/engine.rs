@@ -183,6 +183,8 @@ enum Action<'a> {
     Show(Expression<'a>),
     Ask(&'a str, Kind),
     ListAdd(&'a str, Expression<'a>),
+    ListInsert(&'a str, Term<'a>, Expression<'a>),
+    ListClear(&'a str),
     ListRemove(&'a str, Term<'a>),
     ListReplace(&'a str, Term<'a>, Expression<'a>),
     /// `replace every old with new in name` on a text name.
@@ -1306,6 +1308,40 @@ impl<'a> Run<'a, '_> {
                         .borrow_mut()
                         .add(element)
                         .map_err(|error| fail(error.to_string().into()))?;
+                }
+                Action::ListInsert(name, index, expression) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
+                    let index = match index.get(&self.values) {
+                        Value::Number(number) => number.to_i64(),
+                        _ => None,
+                    }
+                    .ok_or_else(|| {
+                        fail(Fault::skippable(
+                            "Use a positive whole number for an item position.",
+                        ))
+                    })?;
+                    if index <= 0 {
+                        return Err(fail(Fault::skippable(
+                            "Use a positive whole number for an item position.",
+                        )));
+                    }
+                    let value = expression
+                        .evaluate(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    let element = list_element(value).map_err(|why| fail(why.into()))?;
+                    let zero_index = usize::try_from(index - 1).map_err(|_| {
+                        fail(Fault::skippable(
+                            "Use a positive whole number for an item position.",
+                        ))
+                    })?;
+                    list_value_mut(&mut self.values, name)
+                        .borrow_mut()
+                        .insert(zero_index, element)
+                        .map_err(|error| fail(error.to_string().into()))?;
+                }
+                Action::ListClear(name) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
+                    list_value_mut(&mut self.values, name).borrow_mut().clear();
                 }
                 Action::ListRemove(name, index) => {
                     self.reject_constant(name).map_err(|why| fail(why.into()))?;

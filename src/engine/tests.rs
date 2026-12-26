@@ -1634,6 +1634,26 @@ fn candidate_between_and_empty_conditions_are_inclusive() {
 }
 
 #[test]
+fn candidate_list_insert_clear_and_membership_work() {
+    assert_eq!(
+        run(
+            "set numbers to list of 10, 20, 30\ninsert 15 at position 2 of numbers\nshow numbers\nif numbers contains 20\nshow \"Found\"\nend if\nclear numbers\nshow length of numbers",
+            "",
+        ),
+        "10, 15, 20, 30\nFound\n0\n",
+    );
+
+    rejects(
+        "set numbers to list of 10, 20\ninsert \"bad\" at position 1 of numbers",
+        "This list holds numbers",
+    );
+    rejects(
+        "set names to list of \"Maya\"\nif names contains 1\nshow \"Wrong\"\nend if",
+        "This list holds text",
+    );
+}
+
+#[test]
 fn immutable_constants_reject_reassignment_and_mutation() {
     assert_eq!(
         run(

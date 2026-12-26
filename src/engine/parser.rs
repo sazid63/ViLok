@@ -1498,6 +1498,26 @@ fn parse_condition<'a>(tokens: &[&'a str], names: &Names) -> Result<Condition<'a
     if tokens.is_empty() {
         return Err("Add a yes/no value or comparison inside the brackets.".into());
     }
+    if let Some(contains) = tokens.iter().position(|word| *word == "contains") {
+        let left_tokens = &tokens[..contains];
+        let right_tokens = &tokens[contains + 1..];
+        if left_tokens.len() == 1
+            && let Some(Kind::List(element_kind)) = names.get(left_tokens[0])
+        {
+            if right_tokens.is_empty() {
+                return Err("Add a value after 'contains', like 'if numbers contains 20'.".into());
+            }
+            let (value, value_kind) = expression(right_tokens, names)?;
+            if value_kind != source_kind_for_element(*element_kind) {
+                return Err(format!(
+                    "This list holds {}, so it cannot check a value with {}.",
+                    kind_name(source_kind_for_element(*element_kind)),
+                    kind_name(value_kind)
+                ));
+            }
+            return Ok(Condition::In(Box::new(value), left_tokens[0]));
+        }
+    }
     if let Some(is_index) = tokens.iter().position(|word| *word == "is") {
         let left_tokens = &tokens[..is_index];
         let right_tokens = &tokens[is_index + 1..];
@@ -2461,6 +2481,54 @@ impl<'a> Parser<'a> {
                         return Err(list_kind_mismatch(expected, found));
                     }
                     Action::ListAdd(name, item)
+                }
+                ["insert", parts @ ..] => {
+                    let Some(at) = parts.iter().position(|word| *word == "at") else {
+                        return Err("Write 'insert 15 at position 2 of numbers'.".into());
+                    };
+                    if at == 0 || parts.get(at + 1) != Some(&"position") {
+                        return Err("Write 'insert 15 at position 2 of numbers'.".into());
+                    }
+                    let index = parts.get(at + 2).copied();
+                    let Some(index) = index else {
+                        return Err("Add a one-based position, like 2.".into());
+                    };
+                    if parts.get(at + 3) != Some(&"of") {
+                        return Err("Write 'insert 15 at position 2 of numbers'.".into());
+                    }
+                    let name = parts.get(at + 4).copied();
+                    if at + 5 != parts.len() {
+                        return Err("Write 'insert 15 at position 2 of numbers'.".into());
+                    }
+                    let Some(name) = name else {
+                        return Err("Add the list name after 'of'.".into());
+                    };
+                    self.reject_constant(names, name)?;
+                    self.reject_iteration_mutation(name)?;
+                    let expected = list_kind(name, names)?;
+                    let (item, item_kind) = expression(&parts[..at], names)?;
+                    let Some(found) = source_element_kind(item_kind) else {
+                        return Err("Lists cannot contain other lists.".into());
+                    };
+                    if found != expected {
+                        return Err(list_kind_mismatch(expected, found));
+                    }
+                    let (index, index_kind) = term(index, names)?;
+                    if index_kind != Kind::Number {
+                        return Err(
+                            "Use a positive whole number for an item position, like 2.".into()
+                        );
+                    }
+                    Action::ListInsert(name, index, item)
+                }
+                ["clear", name] => {
+                    self.reject_constant(names, name)?;
+                    self.reject_iteration_mutation(name)?;
+                    list_kind(name, names)?;
+                    Action::ListClear(name)
+                }
+                ["clear", ..] => {
+                    return Err("Write 'clear numbers' to remove every item.".into());
                 }
                 ["remove", "item", index, "from", name] => {
                     self.reject_constant(names, name)?;

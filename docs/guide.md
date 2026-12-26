@@ -211,3 +211,15 @@ end count
 
 Inside candidate ranges, `stop repeating` leaves the loop and `skip this item`
 continues at the next item. `break` and `continue` remain available aliases.
+
+Candidate list insertion, clearing and natural membership can be combined:
+
+```text
+set numbers to list of 10, 20, 30
+insert 15 at position 2 of numbers
+if numbers contains 20
+    show "Found"
+end if
+clear numbers
+show length of numbers
+```

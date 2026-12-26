@@ -29,6 +29,7 @@ not implemented. Approval lives only in [decisions.md](decisions.md).
 | Repeat while | `repeat while <condition>` |
 | Constants and tasks | `keep`, task inputs and returns, private task frames |
 | List processing | copy, reverse, combine, sort, unique, position, count, sublists, summaries |
+| List insert and clear | `insert value at position N of list`, `clear list`, natural `list contains value` |
 | Condition candidates | `otherwise if`, `repeat until`, `is between`, `is empty` |
 | Count candidates | `count from ... to ... as place`, stop and skip aliases |
 

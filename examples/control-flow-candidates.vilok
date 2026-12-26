@@ -21,3 +21,9 @@ end if
 count from 1 to 3 as place
     show place
 end count
+
+set numbers to list of 10, 20, 30
+insert 15 at position 2 of numbers
+if numbers contains 20
+    show "Found"
+end if
