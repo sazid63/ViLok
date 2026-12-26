@@ -212,3 +212,28 @@ These are temporary implementation limits, not language rules (see docs/state.md
 | Lowercase names; command and joining words reserved | Intended (decided) |
 | A name set to different kinds on two `if` paths is unusable after `end if` | Accidental, rare |
 | No list iteration, functions, file commands or windows | Not built yet |
+
+## Candidate control and collection checks
+
+The following grammar is implemented for maintainer review but is not yet a
+decided language rule:
+
+```ebnf
+range      = "repeat" "each" name "from" expression ("to" expression |
+             "down" "to" expression) ["by" expression] NEWLINE
+             block "end" "repeat" ;
+break      = "break" ;
+continue   = "continue" ;
+membership = expression "is" "in" name ;
+```
+
+Range bounds and steps are evaluated when the loop starts. Start, end and step
+must be whole numbers; a step must be positive. `break` and `continue` affect
+the nearest `repeat`, range or `for each` loop. `value is in list` compares one
+value with one list item using exact equality. `"field" is in record` checks
+record field names exactly. Both can be negated with `not`.
+
+Outside a loop, `break` and `continue` are check-time errors. Range overflow,
+invalid steps and range arithmetic failures follow existing checked-number and
+step-limit rules. The one-million-step limit, 32-block limit and collection
+caps are unchanged. See [the implementation candidate](design/control-and-membership.md).

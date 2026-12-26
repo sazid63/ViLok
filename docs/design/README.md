@@ -24,6 +24,7 @@ Everything in this folder is a **proposal** waiting for Sajid, except what [deci
 | [Permission language](permission-language.md) | `allow` lines, approval screens, risky steps |
 | [Read-only capability proof](read-only-capability-proof.md) | Strengthened policy, threat matrix, native Windows evidence, comparison and go/no-go criteria |
 | [Text operations](text-operations.md) | `length of`, `contains`, `starts with`, `ends with`, `uppercase of`, `lowercase of` |
+| [Control and membership](control-and-membership.md) | Proposed numeric ranges, `break`, `continue` and collection membership checks |
 | [Desktop apps](desktop-apps.md) | Windows, boxes, buttons, `when` |
 | [AI generation rules](ai-generation-rules.md) | Rules, common mistakes and evaluation tasks for AI-written ViLok |
 | [Roadmap](language-roadmap.md) | Feature scores and build order |

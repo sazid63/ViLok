@@ -78,6 +78,10 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
 
 ## Waiting on Sajid
 
+- The candidate numeric-range, `break`/`continue` and collection-membership
+  syntax in `docs/design/control-and-membership.md` is executable but not
+  approved. No wording or scope choice has been recorded in `decisions.md`.
+
 - The remaining version 1 wording, including site and secret permissions, file types and windows. The original [command draft](https://claude.ai/artifact/8jsLoR9ZGT3yhFmfWFFcMq) and four proposed programs are separate from this preview. The original draft files were stored in the Claude project under vilok-v1.
 - Whether the file type check should be `if kind of photo is "picture"`.
 - Whether yes/no literals should be `yes`/`no` or `true`/`false`, whether a

@@ -44,10 +44,11 @@ const QUOTE_HELP: &str =
     "Use straight double quotes, like \"Hello\". Replace the curly quotes around the text.";
 const BRACKET_HELP: &str = "Add brackets to show which part comes first, like a + (b - c).";
 const DIAGNOSTIC_NAME_LIMIT: usize = 32;
-const COMMANDS: [&str; 12] = [
+const COMMANDS: [&str; 14] = [
     "set", "show", "ask", "if", "repeat", "for", "try", "add", "remove", "replace", "note", "task",
+    "break", "continue",
 ];
-const START_WORDS: &str = "Start with 'set', 'show', 'ask', 'if', 'repeat', 'for', 'try', 'add', 'remove', 'replace', 'note' or 'task'.";
+const START_WORDS: &str = "Start with 'set', 'show', 'ask', 'if', 'repeat', 'for', 'try', 'add', 'remove', 'replace', 'break', 'continue', 'note' or 'task'.";
 const RESERVED: &[&str] = &[
     "set",
     "to",
@@ -82,6 +83,13 @@ const RESERVED: &[&str] = &[
     "remove",
     "replace",
     "try",
+    "break",
+    "continue",
+    "in",
+    "from",
+    "down",
+    "by",
+    "each",
 ];
 
 fn is_valid_name(name: &str) -> bool {
@@ -1081,6 +1089,47 @@ fn parse_condition<'a>(tokens: &[&'a str], names: &Names) -> Result<Condition<'a
         }
         return Ok(condition);
     }
+    if let Some(is_index) = tokens.iter().position(|word| *word == "is") {
+        if tokens.get(is_index + 1..) == Some(&["in"]) {
+            return Err(
+                "Add a value or field name after 'is in', like 'if \"pear\" is in fruits'.".into(),
+            );
+        }
+        if tokens.get(is_index + 1) == Some(&"in") {
+            let left_tokens = &tokens[..is_index];
+            let target_tokens = &tokens[is_index + 2..];
+            if left_tokens.is_empty() || target_tokens.len() != 1 {
+                return Err("Write 'if value is in list' or 'if \"field\" is in record'.".into());
+            }
+            let (value, value_kind) = expression(left_tokens, names)?;
+            let target = target_tokens[0];
+            match names.get(target) {
+                Some(Kind::List(element_kind)) => {
+                    let element_kind = source_kind_for_element(*element_kind);
+                    if value_kind != element_kind {
+                        return Err(format!(
+                            "This list holds {}, so it cannot check a value with {}.",
+                            kind_name(element_kind),
+                            kind_name(value_kind)
+                        ));
+                    }
+                }
+                Some(Kind::Record) => {
+                    if value_kind != Kind::Text {
+                        return Err(
+                            "Record key checks need text field names in double quotes.".into()
+                        );
+                    }
+                }
+                _ => {
+                    return Err(format!(
+                        "'{target}' is not a list or record. Set it with 'list of' or a 'record' block first."
+                    ));
+                }
+            }
+            return Ok(Condition::In(Box::new(value), target));
+        }
+    }
     if has_comparison
         || tokens
             .iter()
@@ -1312,6 +1361,7 @@ struct Parser<'a> {
     lines: std::iter::Peekable<std::vec::IntoIter<(usize, Vec<&'a str>)>>,
     line: usize,
     iterating_lists: Vec<&'a str>,
+    loop_depth: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -1439,6 +1489,22 @@ impl<'a> Parser<'a> {
             let (line, tokens) = self.lines.next().unwrap();
             self.line = line;
             let action = match tokens.as_slice() {
+                ["break"] => {
+                    if self.loop_depth == 0 {
+                        return Err(
+                            "Write 'break' only inside a repeat, range or for each loop.".into(),
+                        );
+                    }
+                    Action::Break
+                }
+                ["continue"] => {
+                    if self.loop_depth == 0 {
+                        return Err(
+                            "Write 'continue' only inside a repeat, range or for each loop.".into(),
+                        );
+                    }
+                    Action::Continue
+                }
                 ["set", name, "to", "record"] if !names.contains_key("record") => {
                     let entries = self.record_body(names, line)?;
                     let fields = entries
@@ -1740,6 +1806,78 @@ impl<'a> Parser<'a> {
                         "Write 'try' on its own line, with the steps to try under it.".into(),
                     );
                 }
+                ["repeat", "each", item_name, "from", parts @ ..] => {
+                    if names.contains_key(item_name) {
+                        return Err(format!(
+                            "Choose a new name for this range item; '{item_name}' is already in use."
+                        ));
+                    }
+                    let (direction, split) =
+                        if let Some(down) = parts.iter().position(|word| *word == "down") {
+                            let after_down = &parts[down + 1..];
+                            let Some(to) = after_down.iter().position(|word| *word == "to") else {
+                                return Err("Write 'repeat each day from 5 down to 1'.".into());
+                            };
+                            let start = &parts[..down];
+                            let end_and_step = &after_down[to + 1..];
+                            (RangeDirection::Descending, (start, end_and_step))
+                        } else {
+                            let Some(to) = parts.iter().position(|word| *word == "to") else {
+                                return Err("Write 'repeat each day from 1 to 5'.".into());
+                            };
+                            (RangeDirection::Ascending, (&parts[..to], &parts[to + 1..]))
+                        };
+                    let (start_parts, end_and_step) = split;
+                    if start_parts.is_empty() || end_and_step.is_empty() {
+                        return Err("Add a start and end number to this range.".into());
+                    }
+                    let (end_parts, step_parts) =
+                        if let Some(by) = end_and_step.iter().position(|word| *word == "by") {
+                            (&end_and_step[..by], Some(&end_and_step[by + 1..]))
+                        } else {
+                            (end_and_step, None)
+                        };
+                    if end_parts.is_empty() {
+                        return Err("Add an end number after 'to'.".into());
+                    }
+                    let (start, start_kind) = expression(start_parts, names)?;
+                    let (end, end_kind) = expression(end_parts, names)?;
+                    if start_kind != Kind::Number || end_kind != Kind::Number {
+                        return Err("Range starts and ends must be numbers.".into());
+                    }
+                    let step = if let Some(step_parts) = step_parts {
+                        if step_parts.is_empty() {
+                            return Err("Add a positive whole-number step after 'by'.".into());
+                        }
+                        let (step, step_kind) = expression(step_parts, names)?;
+                        if step_kind != Kind::Number {
+                            return Err("The range step must be a whole number.".into());
+                        }
+                        step
+                    } else {
+                        Expression::Single(Term::Literal(Value::Number(
+                            Decimal::parse("1").expect("1 is valid decimal syntax"),
+                        )))
+                    };
+                    if let Expression::Single(Term::Literal(Value::Number(number))) = &start
+                        && !number.is_whole()
+                    {
+                        return Err("The range start must be a whole number.".into());
+                    }
+                    if let Expression::Single(Term::Literal(Value::Number(number))) = &end
+                        && !number.is_whole()
+                    {
+                        return Err("The range end must be a whole number.".into());
+                    }
+                    let mut range_names = names.clone();
+                    define(&mut range_names, item_name, Kind::Number)?;
+                    self.loop_depth += 1;
+                    let body_result = self.block(&mut range_names, depth + 1);
+                    self.loop_depth -= 1;
+                    let body = body_result?;
+                    self.close(line, "repeat")?;
+                    Action::Range(item_name, start, end, step, direction, body)
+                }
                 ["repeat", parts @ ..] if parts.last() == Some(&"times") => {
                     if parts.len() == 1 {
                         return Err(
@@ -1757,7 +1895,10 @@ impl<'a> Parser<'a> {
                         return Err("Use a whole number, like 'repeat 3 times'.".into());
                     }
                     // A loop can run zero times.
-                    let body = self.block(&mut names.clone(), depth + 1)?;
+                    self.loop_depth += 1;
+                    let body_result = self.block(&mut names.clone(), depth + 1);
+                    self.loop_depth -= 1;
+                    let body = body_result?;
                     self.close(line, "repeat")?;
                     Action::Repeat(times, body)
                 }
@@ -1772,7 +1913,9 @@ impl<'a> Parser<'a> {
                     let mut loop_names = names.clone();
                     define(&mut loop_names, item_name, item_kind)?;
                     self.iterating_lists.push(list_name);
+                    self.loop_depth += 1;
                     let body_result = self.block(&mut loop_names, depth + 1);
+                    self.loop_depth -= 1;
                     self.iterating_lists.pop();
                     let body = body_result?;
                     self.close(line, "for")?;
@@ -2022,6 +2165,7 @@ fn task_definition<'a>(
         lines: body_lines.into_iter().peekable(),
         line: raw.line,
         iterating_lists: Vec::new(),
+        loop_depth: 0,
     };
     let body = parser
         .block(&mut names, 0)
@@ -2098,6 +2242,7 @@ pub fn check(source: &str) -> Result<Program<'_>, String> {
         lines: main_lines.into_iter().peekable(),
         line: 1,
         iterating_lists: Vec::new(),
+        loop_depth: 0,
     };
     let mut program = parser
         .block(&mut names, 0)

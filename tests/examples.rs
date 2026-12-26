@@ -61,6 +61,7 @@ fn every_example_checks_without_prompting() {
         "list-basics.vilok",
         "record-basics.vilok",
         "try-basics.vilok",
+        "range-control.vilok",
     ] {
         let output = check(name);
         assert_success(&output);
@@ -119,6 +120,16 @@ fn list_example_runs() {
     assert_eq!(
         text(&lists.stdout).lines().collect::<Vec<_>>(),
         vec!["Items: 3", "First: milk", "milk, wholegrain bread, apples"]
+    );
+}
+
+#[test]
+fn range_control_example_runs() {
+    let output = run("range-control.vilok", b"");
+    assert_success(&output);
+    assert_eq!(
+        text(&output.stdout).lines().collect::<Vec<_>>(),
+        vec!["10", "20", "30", "Total: 40", "Found 20"]
     );
 }
 
