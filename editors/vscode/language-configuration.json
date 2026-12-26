@@ -14,16 +14,16 @@
       "\""
     ]
   ],
-  "wordPattern": "[A-Za-z]+|[0-9]+",
+  "wordPattern": "[a-z]+(?:_[a-z]+)*|[0-9]+",
   "indentationRules": {
-    "increaseIndentPattern": "^\\s*(if\\s+(?:\"[^\"]*\"|[A-Za-z0-9]+)\\s+is\\s+(?:\"[^\"]*\"|[A-Za-z0-9]+)|otherwise|repeat\\s+[A-Za-z0-9]+\\s+times)\\s*$",
-    "decreaseIndentPattern": "^\\s*(otherwise|end\\s+(if|repeat))\\s*$"
+    "increaseIndentPattern": "^\\s*(?:(?:if\\s+.+)|(?:repeat\\s+.+\\s+times)|try|otherwise)\\s*$",
+    "decreaseIndentPattern": "^\\s*(?:otherwise|end\\s+(?:if|repeat|try))\\s*$"
   },
   "folding": {
     "offSide": false,
     "markers": {
-      "start": "^\\s*(if\\s+(?:\"[^\"]*\"|[A-Za-z0-9]+)\\s+is\\s+(?:\"[^\"]*\"|[A-Za-z0-9]+)|repeat\\s+[A-Za-z0-9]+\\s+times)\\s*$",
-      "end": "^\\s*end\\s+(if|repeat)\\s*$"
+      "start": "^\\s*(?:if\\s+.+|repeat\\s+.+\\s+times|try)\\s*$",
+      "end": "^\\s*end\\s+(?:if|repeat|try)\\s*$"
     }
   }
 }
