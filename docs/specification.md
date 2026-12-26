@@ -49,7 +49,8 @@ if         = "if" condition NEWLINE block
              [ "otherwise" NEWLINE block ] "end" "if" ;
 repeat     = "repeat" value "times" NEWLINE block "end" "repeat" ;
 try        = "try" NEWLINE block "otherwise" NEWLINE block "end" "try" ;
-length     = "length" "of" name ;
+length     = "length" "of" ( list_name | part ) ; (* a list name counts items; text counts characters *)
+case       = ( "uppercase" | "lowercase" ) "of" part ;
 item       = "item" item_index "of" name ;
 item_index = number | name ;
 add        = "add" expression "to" name ;
@@ -59,14 +60,15 @@ note       = "note" [ any words on the same line ] ;
 block      = { line } ;
 condition  = comparison { "and" comparison }
            | comparison { "or" comparison } ;
-comparison = value "is" [ test ] value ;
+comparison = expression "is" [ test ] expression
+           | expression ( "contains" | "starts" "with" | "ends" "with" ) expression ;
 test       = "not" | "more" "than" | "less" "than"
            | "at" "least" | "at" "most" ;
 expression = list_literal | part { sign part } ; (* every sign on a line is the same *)
 part       = value | "(" expression ")" ;
 list_literal = "list" "of" scalar { "," scalar } ;
 sign       = "+" | "-" | "*" | "with" ;
-value      = number | text | name | length | item ;
+value      = number | text | name | length | case | item ;
 scalar     = number | text | name ;
 number     = [ "-" ] digit { digit } ;
 text       = '"' { character except '"' and control characters } '"' ;
@@ -91,7 +93,7 @@ A name holds one kind for the whole program: once a number, always a number, tex
 
 A name uses lowercase English letters A to Z, with `_` allowed only between letters: not at the start or end, and never two in a row. `a` is a valid name. Names with capital letters, digits or spaces are refused.
 
-These words are reserved and cannot be names: `set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `try`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`, `list`, `length`, `item`, `of`, `add`, `remove`, `replace`, `round`, `places`. (`a` is not reserved; it only has a job inside `ask` lines.)
+These words are reserved and cannot be names: `set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `try`, `contains`, `starts`, `ends`, `uppercase`, `lowercase`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`, `list`, `length`, `item`, `of`, `add`, `remove`, `replace`, `round`, `places`. (`a` is not reserved; it only has a job inside `ask` lines.)
 
 Setting or asking for a name with a different kind from before is an error: "'price' cannot switch between text and numbers. Use a different name."
 
@@ -112,6 +114,21 @@ To use different signs in one expression, add brackets to say which part comes f
 Lists are not copied by assignment: `set other to fruits` is rejected. Create a separate list with another `list of` literal. This avoids hidden shared mutation while list values are being introduced. The initial syntax does not include empty-list construction, insertion at a position, list equality or list iteration; see [bounded-lists.md](design/bounded-lists.md).
 
 Arithmetic uses checked exact decimals while running. Addition, subtraction and multiplication are exact; division rounds only the result to at most ten places, with ties away from zero. Rounding uses `round expression to 2 places`, with 0 to 18 places. Overflow and division by zero stop the run with the usual line and steps-completed diagnostic. Checking a program does not execute arithmetic.
+
+## Text
+
+`length of`, `uppercase of` and `lowercase of` work on text, and `contains`, `starts with` and `ends with` check text.
+
+Exact rules:
+
+- `length of name` counts items when `name` is a list. Otherwise the value after `of` must be text, and `length of` counts its characters (Unicode scalar values), not bytes: `length of "café"` is 4 and `length of ""` is 0. Some emoji are made of several characters and count as more than one. A number fails: "'length of' works on text or a list. 5 is a number."
+- `uppercase of` and `lowercase of` take text and use Rust's standard Unicode case rules. The result can be longer than the input: `uppercase of "straße"` is `STRASSE`. The result is built one character at a time and stops the run with "The changed text is too large. Use shorter text." before it passes the joined-text budget. It is never cut short, and `try` cannot catch this stop.
+- These three forms apply to the one part after `of`. To change joined text, use brackets: `uppercase of (first_name with last_name)`.
+- `a contains b`, `a starts with b` and `a ends with b` are checks. Both sides must be text; a number or list fails at check time: "'contains' works on text. 'price' is a number; use 'text from price' first."
+- Matching is exact and case-sensitive, like `is`. Every text contains, starts with and ends with `""`, and every text contains itself. ViLok does not normalise Unicode, so an accent typed as a separate character is different text.
+- The checks join with `and` or `or` (never both), work after `not`, and make yes/no values: `set is_picture to name ends with ".png"`. One check holds one comparison word: `a contains b is c` fails with "Compare two values in one check. Join checks with 'and' or 'or'."
+- Slips get a hint: `begins with` suggests `starts with`, `has` suggests `contains`, and `upper case of` suggests `uppercase`.
+- Each form runs as part of its line's step, and its time grows with the length of the text.
 
 ## Input
 
@@ -194,6 +211,7 @@ These are temporary implementation limits, not language rules (see docs/state.md
 | Items per list | 10,000 |
 | Live items across lists in one run | 50,000 |
 | Live text in lists in one run | 1 MiB |
+| Text built by `with`, `uppercase of` or `lowercase of` | the host joined-text budget |
 
 ## Terminal commands
 

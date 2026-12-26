@@ -96,6 +96,9 @@ enum Expression<'a> {
     Larger(Box<Expression<'a>>, Box<Expression<'a>>),
     NumberFromText(Box<Expression<'a>>),
     TextFromNumber(Box<Expression<'a>>),
+    TextLength(Box<Expression<'a>>),
+    Uppercase(Box<Expression<'a>>),
+    Lowercase(Box<Expression<'a>>),
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -106,6 +109,9 @@ enum ComparisonOp {
     LessThan,
     AtLeast,
     AtMost,
+    Contains,
+    StartsWith,
+    EndsWith,
 }
 
 struct Comparison<'a> {
@@ -422,8 +428,54 @@ impl Expression<'_> {
                 };
                 Ok(Value::Text(number.to_string().into()))
             }
+            Self::TextLength(expression) => {
+                let Value::Text(text) = expression.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires text here")
+                };
+                let length = i64::try_from(text.chars().count())
+                    .map_err(|_| "This text is too long to count.".to_string())?;
+                Ok(Value::Number(Decimal::from(length)))
+            }
+            Self::Uppercase(expression) | Self::Lowercase(expression) => {
+                let Value::Text(text) = expression.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires text here")
+                };
+                let upper = matches!(self, Self::Uppercase(_));
+                change_case(&text, upper, value_limit).map(|text| Value::Text(text.into()))
+            }
         }
     }
+}
+
+/// Changes the case of every character with Rust's standard Unicode rules.
+///
+/// The result can be longer than the input (`ß` becomes `SS`), so it is built
+/// one character at a time and stops with the joined-text budget message
+/// before it grows past `value_limit`. Nothing is truncated.
+fn change_case(text: &str, upper: bool, value_limit: usize) -> Result<String, Fault> {
+    let mut changed = String::new();
+    changed
+        .try_reserve(text.len().min(value_limit))
+        .map_err(|_| "Not enough memory to change this text.".to_string())?;
+    let mut buffer = [0; 4];
+    for character in text.chars() {
+        let mut push = |piece: char| -> Result<(), Fault> {
+            let encoded = piece.encode_utf8(&mut buffer);
+            if changed.len().saturating_add(encoded.len()) > value_limit {
+                return Err("The changed text is too large. Use shorter text.".into());
+            }
+            changed.push_str(encoded);
+            Ok(())
+        };
+        if upper {
+            character.to_uppercase().try_for_each(&mut push)?;
+        } else {
+            character.to_lowercase().try_for_each(&mut push)?;
+        }
+    }
+    Ok(changed)
 }
 
 fn list_element(value: Value) -> Result<ListElement, String> {
@@ -531,6 +583,18 @@ impl Comparison<'_> {
             ComparisonOp::AtMost => match (left, right) {
                 (Value::Number(a), Value::Number(b)) => a <= b,
                 _ => unreachable!("check requires numbers here"),
+            },
+            ComparisonOp::Contains => match (left, right) {
+                (Value::Text(a), Value::Text(b)) => a.contains(&*b),
+                _ => unreachable!("check requires text here"),
+            },
+            ComparisonOp::StartsWith => match (left, right) {
+                (Value::Text(a), Value::Text(b)) => a.starts_with(&*b),
+                _ => unreachable!("check requires text here"),
+            },
+            ComparisonOp::EndsWith => match (left, right) {
+                (Value::Text(a), Value::Text(b)) => a.ends_with(&*b),
+                _ => unreachable!("check requires text here"),
             },
         })
     }
@@ -983,3 +1047,6 @@ mod tests;
 
 #[cfg(test)]
 mod try_tests;
+
+#[cfg(test)]
+mod text_tests;
