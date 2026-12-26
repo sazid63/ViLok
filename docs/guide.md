@@ -53,6 +53,18 @@ show groceries
 
 `list of` makes a list of text or numbers, all one kind. Item numbers start at 1. `add` puts an item at the end; `remove` and `replace` use an existing item number. A missing item is an error. A list literal needs an item; lists cannot be nested, compared or copied to another name yet, and `for each` has not been added.
 
+## Work with text
+
+```text
+ask for text as photo
+show "Letters:" with length of photo
+if lowercase of photo ends with ".jpg"
+    show uppercase of photo with "is a picture."
+end if
+```
+
+`length of` counts the letters in text (or the items in a list). Check text with `contains`, `starts with` and `ends with`; capital letters matter, so use `lowercase of` or `uppercase of` on both sides to ignore them. Accented letters count as one letter each.
+
 ## Skip a failed step
 
 ```text
@@ -77,4 +89,4 @@ Type `12` to see `Correct!`. Run it again and type `10` to see the hint. Try `ex
 
 Run `vilok check hello.vilok`, then `vilok run hello.vilok`. From source, use `cargo run --` in place of `vilok`.
 
-This preview supports only the commands above. Names use lowercase English letters with `_` only between letters; the named words (`set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `try`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`) are reserved. Text fits on one line without double quotes inside it. A program can nest 32 blocks and 32 brackets and run up to one million steps.
+This preview supports only the commands above. Names use lowercase English letters with `_` only between letters; the named words (`set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `try`, `contains`, `starts`, `ends`, `uppercase`, `lowercase`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`) are reserved. Text fits on one line without double quotes inside it. A program can nest 32 blocks and 32 brackets and run up to one million steps.
