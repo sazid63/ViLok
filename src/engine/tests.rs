@@ -1634,6 +1634,41 @@ fn candidate_between_and_empty_conditions_are_inclusive() {
 }
 
 #[test]
+fn candidate_list_map_and_filter_tasks_work() {
+    assert_eq!(
+        run(
+            "set numbers to list of 1, 2, 3\nset doubled to map numbers using double\nset large to filter numbers using at_least_two\nshow doubled\nshow large\ntask double using value as number\ngive back value * 2\nend task\ntask at_least_two using value as number\ngive back value is at least 2\nend task",
+            "",
+        ),
+        "2, 4, 6\n2, 3\n",
+    );
+
+    rejects(
+        "set names to list of \"Maya\"\nset result to map names using no_task",
+        "Unknown task",
+    );
+}
+
+#[test]
+fn candidate_record_fields_copy_clear_and_text_conversion_work() {
+    assert_eq!(
+        run(
+            "set ready to yes\nshow text from ready\nset record to record\nname: \"Maya\"\nage: 20\nend record\nshow fields of record\nset other to copy of record\nset age of record to 21\nshow age of record\nshow age of other\nclear record\nset remaining_fields to fields of record\nshow length of remaining_fields",
+            "",
+        ),
+        "yes\nage, name\n21\n20\n0\n",
+    );
+
+    assert_eq!(
+        run(
+            "show padded left \"Ada\" to 5\nshow padded right \"Ada\" to 5",
+            "",
+        ),
+        "  Ada\nAda  \n",
+    );
+}
+
+#[test]
 fn candidate_record_equality_is_structural() {
     assert_eq!(
         run(

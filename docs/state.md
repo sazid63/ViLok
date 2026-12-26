@@ -153,3 +153,5 @@ The number range, lowercase name rules, list caps, depth of 32 blocks and 32 bra
 | Numeric helpers | powers, square roots, percentage, round up/down | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
 | Text repeat/removal/extraction | repeated text, remove, before and after | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
 | Record structural equality | `first is second` for fixed records | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| List map/filter | `map list using task`, `filter list using boolean_task` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| Record copy/fields/clear | `copy of record`, `fields of record`, `clear record` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |

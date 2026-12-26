@@ -552,12 +552,16 @@ fn parse_part<'a>(
     } else if token == "error" && parts.get(*pos + 1) == Some(&"message") {
         *pos += 2;
         Ok((Expression::ErrorMessage, Kind::Text))
-    } else if matches!(token, "number" | "text") && parts.get(*pos + 1) == Some(&"from") {
+    } else if matches!(token, "number" | "text" | "boolean") && parts.get(*pos + 1) == Some(&"from")
+    {
         let convert_to_number = token == "number";
+        let convert_to_boolean = token == "boolean";
         *pos += 2;
         if *pos == parts.len() {
             return Err(if convert_to_number {
                 "Add text after 'number from', like 'number from \"12.50\"'.".into()
+            } else if convert_to_boolean {
+                "Add yes or no after 'boolean from', like 'boolean from text'.".into()
             } else {
                 "Add a number after 'text from', like 'text from price'.".into()
             });
@@ -566,8 +570,14 @@ fn parse_part<'a>(
         if convert_to_number && kind != Kind::Text {
             return Err("'number from' needs text, like 'number from \"12.50\"'.".into());
         }
-        if !convert_to_number && kind != Kind::Number {
+        if token == "text" && kind == Kind::Boolean {
+            return Ok((Expression::TextFromBoolean(Box::new(value)), Kind::Text));
+        }
+        if token == "text" && kind != Kind::Number {
             return Err("'text from' needs a number, like 'text from price'.".into());
+        }
+        if convert_to_boolean {
+            return Err("Boolean conversion is available for text-to-boolean values only through yes or no checks.".into());
         }
         Ok((
             if convert_to_number {
@@ -648,6 +658,31 @@ fn parse_part<'a>(
             );
         }
         Ok((Expression::Trimmed(Box::new(value)), Kind::Text))
+    } else if token == "padded" && matches!(parts.get(*pos + 1), Some(&"left" | &"right")) {
+        let left = parts[*pos + 1] == "left";
+        *pos += 2;
+        if *pos == parts.len() {
+            return Err("Add text to pad, like 'padded left \"Ada\" to 5'.".into());
+        }
+        let (text, text_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if text_kind != Kind::Text {
+            return Err("Text padding needs text to pad.".into());
+        }
+        if parts.get(*pos) != Some(&"to") {
+            return Err("Write 'padded left \"Ada\" to 5' or 'padded right \"Ada\" to 5'.".into());
+        }
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err("Add a whole-number width after 'to'.".into());
+        }
+        let (width, width_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if width_kind != Kind::Number {
+            return Err("Text padding needs a positive whole-number width.".into());
+        }
+        Ok((
+            Expression::TextPad(Box::new(text), Box::new(width), left),
+            Kind::Text,
+        ))
     } else if token == "remove" {
         *pos += 1;
         if *pos == parts.len() {
@@ -951,6 +986,15 @@ fn parse_part<'a>(
         Ok((
             Expression::ListItem(name, index),
             source_kind_for_element(kind),
+        ))
+    } else if let Some([_, "of", record]) = parts.get(*pos..=*pos + 2)
+        && parts[*pos] == "fields"
+        && matches!(names.get(record), Some(Kind::Record))
+    {
+        *pos += 3;
+        Ok((
+            Expression::RecordFields(record),
+            Kind::List(ElementKind::Text),
         ))
     } else if let Some([field, "of", record]) = parts.get(*pos..=*pos + 2)
         && matches!(names.get(record), Some(Kind::Record))
@@ -2546,6 +2590,99 @@ impl<'a> Parser<'a> {
                     define(names, name, expected)?;
                     Action::Set(name, value)
                 }
+                ["set", name, "to", "copy", "of", source_name] => {
+                    self.reject_constant(names, name)?;
+                    match names.get(source_name) {
+                        Some(Kind::Record) => {
+                            define(names, name, Kind::Record)?;
+                            if let Some(fields) = names.record_fields.get(source_name).cloned() {
+                                names.record_fields.insert(name, fields);
+                            }
+                            Action::RecordCopy(name, source_name)
+                        }
+                        Some(Kind::List(element_kind)) => {
+                            let kind = *element_kind;
+                            define(names, name, Kind::List(kind))?;
+                            Action::Set(name, Expression::ListCopy(source_name))
+                        }
+                        _ => {
+                            return Err(format!(
+                                "'{source_name}' is not a list or record that can be copied."
+                            ));
+                        }
+                    }
+                }
+                ["set", name, "to", "map", list_name, "using", task_name] => {
+                    self.reject_constant(names, name)?;
+                    let source_kind = list_kind(list_name, names)?;
+                    let source_kind = source_kind_for_element(source_kind);
+                    let Some(task) = names.tasks.get(task_name) else {
+                        return Err(format!("Unknown task '{task_name}'."));
+                    };
+                    if task.parameters.len() != 1 {
+                        return Err(format!(
+                            "Task '{task_name}' needs exactly one input to map a list."
+                        ));
+                    }
+                    if task.parameters[0].kind != source_kind {
+                        return Err(format!(
+                            "Task '{task_name}' expects {}, but this list holds {}.",
+                            kind_name(task.parameters[0].kind),
+                            kind_name(source_kind)
+                        ));
+                    }
+                    if task.return_kind != source_kind {
+                        return Err(format!(
+                            "Task '{task_name}' must return {}, the kind held by this list.",
+                            kind_name(source_kind)
+                        ));
+                    }
+                    let element_kind = match source_kind {
+                        Kind::Text => ElementKind::Text,
+                        Kind::Number => ElementKind::Decimal,
+                        Kind::Boolean => ElementKind::Boolean,
+                        Kind::List(_) | Kind::Record => {
+                            return Err("Only scalar lists can be mapped yet.".into());
+                        }
+                    };
+                    define(names, name, Kind::List(element_kind))?;
+                    Action::ListMap(name, list_name, task_name)
+                }
+                ["set", name, "to", "filter", list_name, "using", task_name] => {
+                    self.reject_constant(names, name)?;
+                    let source_kind = list_kind(list_name, names)?;
+                    let source_kind = source_kind_for_element(source_kind);
+                    let Some(task) = names.tasks.get(task_name) else {
+                        return Err(format!("Unknown task '{task_name}'."));
+                    };
+                    if task.parameters.len() != 1 {
+                        return Err(format!(
+                            "Task '{task_name}' needs exactly one input to filter a list."
+                        ));
+                    }
+                    if task.parameters[0].kind != source_kind {
+                        return Err(format!(
+                            "Task '{task_name}' expects {}, but this list holds {}.",
+                            kind_name(task.parameters[0].kind),
+                            kind_name(source_kind)
+                        ));
+                    }
+                    if task.return_kind != Kind::Boolean {
+                        return Err(format!(
+                            "Task '{task_name}' must return yes or no to filter this list."
+                        ));
+                    }
+                    let element_kind = match source_kind {
+                        Kind::Text => ElementKind::Text,
+                        Kind::Number => ElementKind::Decimal,
+                        Kind::Boolean => ElementKind::Boolean,
+                        Kind::List(_) | Kind::Record => {
+                            return Err("Only scalar lists can be filtered yet.".into());
+                        }
+                    };
+                    define(names, name, Kind::List(element_kind))?;
+                    Action::ListFilter(name, list_name, task_name)
+                }
                 ["set", name, "to", parts @ ..]
                     if parts
                         .first()
@@ -2592,6 +2729,7 @@ impl<'a> Parser<'a> {
                                 | Expression::ListSort(_)
                                 | Expression::ListUnique(_)
                                 | Expression::ListRange(_, _, _)
+                                | Expression::RecordFields(_)
                         )
                     {
                         return Err(
@@ -2704,10 +2842,15 @@ impl<'a> Parser<'a> {
                     Action::ListInsert(name, index, item)
                 }
                 ["clear", name] => {
-                    self.reject_constant(names, name)?;
-                    self.reject_iteration_mutation(name)?;
-                    list_kind(name, names)?;
-                    Action::ListClear(name)
+                    if matches!(names.get(name), Some(Kind::Record)) {
+                        self.reject_constant(names, name)?;
+                        Action::RecordClear(name)
+                    } else {
+                        self.reject_constant(names, name)?;
+                        self.reject_iteration_mutation(name)?;
+                        list_kind(name, names)?;
+                        Action::ListClear(name)
+                    }
                 }
                 ["clear", ..] => {
                     return Err("Write 'clear numbers' to remove every item.".into());

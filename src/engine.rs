@@ -114,6 +114,7 @@ enum Expression<'a> {
     ListMaximum(&'a str),
     ListAverage(&'a str),
     RecordField(&'a str, &'a str),
+    RecordFields(&'a str),
     Absolute(Box<Expression<'a>>),
     Remainder(Box<Expression<'a>>, Box<Expression<'a>>),
     Power(Box<Expression<'a>>, Box<Expression<'a>>),
@@ -125,6 +126,8 @@ enum Expression<'a> {
     Larger(Box<Expression<'a>>, Box<Expression<'a>>),
     NumberFromText(Box<Expression<'a>>),
     TextFromNumber(Box<Expression<'a>>),
+    TextFromBoolean(Box<Expression<'a>>),
+    TextPad(Box<Expression<'a>>, Box<Expression<'a>>, bool),
     ErrorMessage,
     TextLength(Box<Expression<'a>>),
     Uppercase(Box<Expression<'a>>),
@@ -202,6 +205,8 @@ enum Action<'a> {
     Keep(&'a str, Expression<'a>),
     RecordCreate(&'a str, Vec<RecordEntry<'a>>),
     RecordSet(&'a str, &'a str, Expression<'a>),
+    RecordClear(&'a str),
+    RecordCopy(&'a str, &'a str),
     Show(Expression<'a>),
     Ask(&'a str, Kind),
     ListAdd(&'a str, Expression<'a>),
@@ -212,6 +217,8 @@ enum Action<'a> {
     /// `replace every old with new in name` on a text name.
     TextReplace(&'a str, Expression<'a>, Expression<'a>),
     TaskAssign(&'a str, &'a str, Vec<Expression<'a>>),
+    ListMap(&'a str, &'a str, &'a str),
+    ListFilter(&'a str, &'a str, &'a str),
     ProcedureCall(&'a str, Vec<Expression<'a>>),
     If(Condition<'a>, Program<'a>, Program<'a>),
     Repeat(Expression<'a>, Program<'a>),
@@ -626,6 +633,20 @@ impl Expression<'_> {
                     })
                     .map_err(Fault::skippable)
             }
+            Self::RecordFields(record_name) => {
+                let Some(Value::Record(record)) = values.get(record_name) else {
+                    unreachable!("check requires a record here")
+                };
+                let fields = record
+                    .borrow()
+                    .snapshot()
+                    .map_err(|error| Fault::skippable(error.to_string()))?;
+                let elements = fields
+                    .iter()
+                    .map(|field| ListElement::text_rc(Rc::from(field.name())))
+                    .collect::<Vec<_>>();
+                derived_list(elements, list_budget)
+            }
             Self::Absolute(expression) => {
                 let Value::Number(number) =
                     expression.evaluate(values, value_limit, list_budget)?
@@ -789,6 +810,46 @@ impl Expression<'_> {
                     unreachable!("check requires a number here")
                 };
                 Ok(Value::Text(number.to_string().into()))
+            }
+            Self::TextFromBoolean(expression) => {
+                let Value::Boolean(value) =
+                    expression.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires yes or no here")
+                };
+                Ok(Value::Text(if value { "yes" } else { "no" }.into()))
+            }
+            Self::TextPad(text, width, left) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                let width = width.number_value(values, value_limit, list_budget)?;
+                let Some(width) = width.to_i64() else {
+                    return Err(Fault::skippable(
+                        "Text padding needs a positive whole-number width.",
+                    ));
+                };
+                if width < 0 {
+                    return Err(Fault::skippable(
+                        "Text padding needs a positive whole-number width.",
+                    ));
+                }
+                let width = usize::try_from(width)
+                    .map_err(|_| Fault::skippable("The text padding width is too large."))?;
+                let count = text.chars().count();
+                if width <= count {
+                    return Ok(Value::Text(text));
+                }
+                let padding = " ".repeat(width - count);
+                if padding.len() + text.len() > value_limit {
+                    return Err(Fault::from(
+                        "The padded text is too large. Use a smaller width.",
+                    ));
+                }
+                let padded = if *left {
+                    format!("{padding}{text}")
+                } else {
+                    format!("{text}{padding}")
+                };
+                Ok(Value::Text(padded.into()))
             }
             Self::ErrorMessage => {
                 let Some(Value::Text(message)) = values.get("__vilok_error_message") else {
@@ -1345,6 +1406,72 @@ impl<'a> Run<'a, '_> {
         Ok(())
     }
 
+    fn call_task(&mut self, task_name: &'a str, arguments: Vec<Value>) -> Result<Value, Fault> {
+        let task = self
+            .tasks
+            .iter()
+            .find(|task| task.name == task_name)
+            .expect("checked task calls have a definition");
+        if self.task_depth >= MAX_TASK_CALL_DEPTH {
+            return Err(Fault::from("This run reached its task call-depth limit."));
+        }
+        if arguments.len() != task.parameters.len() {
+            return Err(Fault::from(
+                "This task call has the wrong number of inputs.",
+            ));
+        }
+        for (parameter, value) in task.parameters.iter().zip(&arguments) {
+            if value.kind() != parameter.kind {
+                return Err(Fault::from(format!(
+                    "Input '{}' for task '{}' has the wrong kind.",
+                    parameter.name, task.name
+                )));
+            }
+        }
+        let mut frame = HashMap::new();
+        frame
+            .try_reserve(task.parameters.len())
+            .map_err(|_| Fault::from("Not enough memory to start this task."))?;
+        for (parameter, value) in task.parameters.iter().zip(arguments) {
+            frame.insert(parameter.name, value);
+        }
+        let caller_values = std::mem::replace(&mut self.values, frame);
+        let caller_constants = std::mem::take(&mut self.constants);
+        let caller_task_frame = self.task_frame;
+        self.task_depth += 1;
+        self.task_frame = true;
+        let result = self.block(&task.body).and_then(|flow| {
+            if flow != BlockFlow::Normal {
+                return Err(Fault::from(
+                    "A task cannot leave through break or continue.",
+                ));
+            }
+            self.count(task.return_line)?;
+            let completed = self.completed;
+            let value = task
+                .return_value
+                .evaluate(&self.values, self.value_limit, &self.list_budget)
+                .map_err(|fault| Fault {
+                    why: format!(
+                        "Line {}: {} Steps completed: {completed}.",
+                        task.return_line, fault.why
+                    ),
+                    skippable: fault.skippable,
+                })?;
+            self.completed += 1;
+            Ok(value)
+        });
+        self.task_depth -= 1;
+        self.task_frame = caller_task_frame;
+        self.values = caller_values;
+        self.constants = caller_constants;
+        let value = result?;
+        if value.kind() != task.return_kind {
+            return Err(Fault::from("The task returned a value of the wrong kind."));
+        }
+        Ok(value)
+    }
+
     fn write_error(&self) -> String {
         if self.output.reached() {
             format!(
@@ -1453,6 +1580,63 @@ impl<'a> Run<'a, '_> {
                     self.set_value(name, value)
                         .map_err(|why| fail(why.into()))?;
                 }
+                Action::ListMap(name, list_name, task_name) => {
+                    let elements = snapshot_list(&self.values, list_name).map_err(fail)?;
+                    let task = self
+                        .tasks
+                        .iter()
+                        .find(|task| task.name == *task_name)
+                        .expect("checked task calls have a definition");
+                    if task.parameters.len() != 1 {
+                        return Err(fail("A list mapping task needs exactly one input.".into()));
+                    }
+                    let mut mapped = Vec::new();
+                    mapped
+                        .try_reserve_exact(elements.len())
+                        .map_err(|_| fail("Not enough memory to map this list.".into()))?;
+                    for element in elements {
+                        let value = value_from_list_element(element);
+                        let mapped_value = self.call_task(task_name, vec![value])?;
+                        let element = list_element(mapped_value).map_err(|why| fail(why.into()))?;
+                        mapped.push(element);
+                    }
+                    let value = derived_list(mapped, &self.list_budget).map_err(fail)?;
+                    self.set_value(name, value)
+                        .map_err(|why| fail(why.into()))?;
+                }
+                Action::ListFilter(name, list_name, task_name) => {
+                    let elements = snapshot_list(&self.values, list_name).map_err(fail)?;
+                    let task = self
+                        .tasks
+                        .iter()
+                        .find(|task| task.name == *task_name)
+                        .expect("checked task calls have a definition");
+                    if task.parameters.len() != 1 {
+                        return Err(fail(
+                            "A list filtering task needs exactly one input.".into(),
+                        ));
+                    }
+                    if task.return_kind != Kind::Boolean {
+                        return Err(fail("A list filtering task must return yes or no.".into()));
+                    }
+                    let mut selected = Vec::new();
+                    selected
+                        .try_reserve_exact(elements.len())
+                        .map_err(|_| fail("Not enough memory to filter this list.".into()))?;
+                    for element in elements {
+                        let value = value_from_list_element(element.clone());
+                        let result = self.call_task(task_name, vec![value])?;
+                        if matches!(result, Value::Boolean(true)) {
+                            selected.push(element);
+                        }
+                    }
+                    if selected.is_empty() {
+                        return Err(fail(Fault::skippable("No items matched the filter.")));
+                    }
+                    let value = derived_list(selected, &self.list_budget).map_err(fail)?;
+                    self.set_value(name, value)
+                        .map_err(|why| fail(why.into()))?;
+                }
                 Action::RecordCreate(name, entries) => {
                     let mut specs = Vec::new();
                     let mut fields = Vec::new();
@@ -1496,6 +1680,43 @@ impl<'a> Run<'a, '_> {
                         .borrow_mut()
                         .set_field(field, value)
                         .map_err(|error| fail(error.to_string().into()))?;
+                }
+                Action::RecordClear(name) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
+                    record_value_mut(&mut self.values, name)
+                        .borrow_mut()
+                        .clear();
+                }
+                Action::RecordCopy(name, source_name) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
+                    let source = self
+                        .values
+                        .get(source_name)
+                        .cloned()
+                        .ok_or_else(|| fail("The source record could not be found.".into()))?;
+                    let Value::Record(record) = source else {
+                        return Err(fail("The source must be a record.".into()));
+                    };
+                    let record = record.borrow();
+                    let fields = record
+                        .snapshot()
+                        .map_err(|error| fail(error.to_string().into()))?;
+                    let copied = match record.schema() {
+                        Some(schema) => Record::build_fixed(
+                            schema.clone(),
+                            &fields,
+                            RecordLimits::default(),
+                            &self.record_budget,
+                        ),
+                        None => Record::build_flexible(
+                            &fields,
+                            RecordLimits::default(),
+                            &self.record_budget,
+                        ),
+                    }
+                    .map_err(|error| fail(error.to_string().into()))?;
+                    self.set_value(name, Value::Record(Rc::new(RefCell::new(copied))))
+                        .map_err(|why| fail(why.into()))?;
                 }
                 Action::Show(expression) => {
                     let value = expression

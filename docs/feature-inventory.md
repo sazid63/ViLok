@@ -35,6 +35,10 @@ not implemented. Approval lives only in [decisions.md](decisions.md).
 | Numeric helpers | `to the power of`, `square root of`, `percent of`, `round ... up/down` |
 | Text helpers | repeated text, remove text, text before/after separators |
 | Record equality | structural `is` / `is not` comparison for fixed records |
+| List map/filter | `map list using task`, `filter list using boolean_task` |
+| Record copy/fields/clear | `copy of record`, `fields of record`, `clear record` |
+| Boolean text conversion | `text from yes/no value` |
+| Text padding | `padded left/right text to width` |
 | Condition candidates | `otherwise if`, `repeat until`, `is between`, `is empty` |
 | Count candidates | `count from ... to ... as place`, stop and skip aliases |
 

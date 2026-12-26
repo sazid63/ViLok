@@ -256,3 +256,20 @@ set clean to remove "a" from "banana"
 show before "-" in "Ada-Lovelace"
 show after "-" in "Ada-Lovelace"
 ```
+
+Candidate list transformation with typed tasks:
+
+```text
+set doubled to map numbers using double
+set large to filter numbers using at_least_two
+```
+
+Candidate record and text helpers:
+
+```text
+set copied to copy of product
+show fields of product
+clear product
+show padded left "Ada" to 5
+show text from yes
+```
