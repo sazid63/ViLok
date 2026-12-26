@@ -21,7 +21,9 @@ end for
 show "Pictures:" with pictures of summary
 show "Documents:" with documents of summary
 show "Other:" with other of summary
+show "All files:" with files joined by ", "
 ask for text as search
+set search to trimmed search
 set matches to 0
 for each file in files
     if lowercase of file contains lowercase of search
@@ -34,6 +36,9 @@ try
     set chosen to item pick of files
     show "File" with pick with "has" with length of chosen with "letters."
     show "Shouted:" with uppercase of chosen
+    set pieces to split chosen at "."
+    show "Name without its ending:" with item 1 of pieces
+    show "Starts with the letter" with letter 1 of chosen
 otherwise
     show "There is no file number" with pick
 end try

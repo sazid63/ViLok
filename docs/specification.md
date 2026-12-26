@@ -40,7 +40,7 @@ EBNF is a compact way to write grammar rules. `{ x }` means "zero or more x", `[
 ```ebnf
 program    = { line } ;
 line       = blank | note | statement ;
-statement  = set | show | ask | if | repeat | try | add | remove | replace ;
+statement  = set | show | ask | if | repeat | try | add | remove | replace | text_replace ;
 set        = "set" name "to" expression ;
 show       = "show" expression ;
 ask        = "ask" "for" "text" "as" name
@@ -50,7 +50,11 @@ if         = "if" condition NEWLINE block
 repeat     = "repeat" value "times" NEWLINE block "end" "repeat" ;
 try        = "try" NEWLINE block "otherwise" NEWLINE block "end" "try" ;
 length     = "length" "of" ( list_name | part ) ; (* a list name counts items; text counts characters *)
-case       = ( "uppercase" | "lowercase" ) "of" part ;
+case       = ( "uppercase" | "lowercase" ) "of" part | "trimmed" part ;
+split      = "split" part "at" ( part | "spaces" ) ;
+joined     = list_name "joined" "by" part ;
+letters    = "letter" part "of" part | "letters" part "through" part "of" part ;
+text_replace = "replace" "every" expression "with" expression "in" name ;
 item       = "item" item_index "of" name ;
 item_index = number | name ;
 add        = "add" expression "to" name ;
@@ -68,7 +72,7 @@ expression = list_literal | part { sign part } ; (* every sign on a line is the 
 part       = value | "(" expression ")" ;
 list_literal = "list" "of" scalar { "," scalar } ;
 sign       = "+" | "-" | "*" | "with" ;
-value      = number | text | name | length | case | item ;
+value      = number | text | name | length | case | split | joined | letters | item ;
 scalar     = number | text | name ;
 number     = [ "-" ] digit { digit } ;
 text       = '"' { character except '"' and control characters } '"' ;
@@ -93,7 +97,7 @@ A name holds one kind for the whole program: once a number, always a number, tex
 
 A name uses lowercase English letters A to Z, with `_` allowed only between letters: not at the start or end, and never two in a row. `a` is a valid name. Names with capital letters, digits or spaces are refused.
 
-These words are reserved and cannot be names: `set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `try`, `contains`, `starts`, `ends`, `uppercase`, `lowercase`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`, `list`, `length`, `item`, `of`, `add`, `remove`, `replace`, `round`, `places`. (`a` is not reserved; it only has a job inside `ask` lines.)
+These words are reserved and cannot be names: `set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `try`, `contains`, `starts`, `ends`, `uppercase`, `lowercase`, `trimmed`, `every`, `split`, `spaces`, `joined`, `letter`, `letters`, `through`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`, `list`, `length`, `item`, `of`, `add`, `remove`, `replace`, `round`, `places`. (`a` is not reserved; it only has a job inside `ask` lines.)
 
 Setting or asking for a name with a different kind from before is an error: "'price' cannot switch between text and numbers. Use a different name."
 
@@ -117,7 +121,7 @@ Arithmetic uses checked exact decimals while running. Addition, subtraction and 
 
 ## Text
 
-`length of`, `uppercase of` and `lowercase of` work on text, and `contains`, `starts with` and `ends with` check text.
+`length of`, `uppercase of`, `lowercase of`, `trimmed`, `split`, `joined by` and the `letter` forms work on text, `contains`, `starts with` and `ends with` check text, and `replace every` changes it.
 
 Exact rules:
 
@@ -127,6 +131,12 @@ Exact rules:
 - `a contains b`, `a starts with b` and `a ends with b` are checks. Both sides must be text; a number or list fails at check time: "'contains' works on text. 'price' is a number; use 'text from price' first."
 - Matching is exact and case-sensitive, like `is`. Every text contains, starts with and ends with `""`, and every text contains itself. ViLok does not normalise Unicode, so an accent typed as a separate character is different text.
 - The checks join with `and` or `or` (never both), work after `not`, and make yes/no values: `set is_picture to name ends with ".png"`. One check holds one comparison word: `a contains b is c` fails with "Compare two values in one check. Join checks with 'and' or 'or'."
+- `trimmed x` removes Unicode white space (Rust's `char::is_whitespace`) from both ends of text. `trimmed ""` is `""`.
+- `replace every old with new in name` is a command. `name` must already hold text. It replaces every match from left to right in one pass and never looks again at text it has just put in, so `replace every "a" with "aa"` doubles each `a` once. An empty `old` fails: at check time for a literal, and at run time otherwise, where `try` can catch it. The result is built piece by piece and stops the run with the joined-text budget message before it grows past the budget; the name keeps its old text.
+- `split x at separator` makes a list of text. Empty pieces between separators are kept: `split ",a,,b," at ","` has 5 items. `split x at spaces` splits at runs of Unicode white space and skips empty pieces. Lists cannot be empty, so text with no words fails at run time with "This text has no words, so there is no list to make.", which `try` can catch. An empty separator fails the same way as an empty `old`. The list caps apply and stop the run.
+- `list joined by separator` makes text from a list of text or numbers, writing numbers the way `show` does. A yes/no list is refused. The joined-text budget stops the run.
+- `letter n of x` and `letters a through b of x` count characters from 1 and include both ends. A position that is 0, negative or not whole, past the end, or a backwards range (`letters 4 through 2`) fails at run time with a plain message, such as "This text has 4 letters, so there is no letter 9.", and `try` can catch it. Use `through`, never `to`: `letters 2 to 4` fails with a hint.
+- Text equality is `is` and `is not`. Both are exact and compare characters as stored, with no Unicode normalisation.
 - Slips get a hint: `begins with` suggests `starts with`, `has` suggests `contains`, and `upper case of` suggests `uppercase`.
 - Each form runs as part of its line's step, and its time grows with the length of the text.
 
@@ -211,7 +221,7 @@ These are temporary implementation limits, not language rules (see docs/state.md
 | Items per list | 10,000 |
 | Live items across lists in one run | 50,000 |
 | Live text in lists in one run | 1 MiB |
-| Text built by `with`, `uppercase of` or `lowercase of` | the host joined-text budget |
+| Text built by `with`, `uppercase of`, `lowercase of`, `replace every` or `joined by` | the host joined-text budget |
 
 ## Terminal commands
 

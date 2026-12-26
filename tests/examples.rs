@@ -219,7 +219,7 @@ fn candidate_try_example_skips_failed_steps() {
 
 #[test]
 fn text_tidy_example_sorts_searches_and_skips_a_missing_file() {
-    let found = run("text-tidy.vilok", b"cat\n3\n");
+    let found = run("text-tidy.vilok", b"  cat \n3\n");
     assert_success(&found);
     let found = text(&found.stdout);
     assert!(found.contains("Beach.JPG is a picture"), "{found}");
@@ -228,6 +228,12 @@ fn text_tidy_example_sorts_searches_and_skips_a_missing_file() {
     assert!(found.contains("1 names contain cat"), "{found}");
     assert!(found.contains("File 3 has 7 letters."), "{found}");
     assert!(found.contains("Shouted: CAT.PNG"), "{found}");
+    assert!(found.contains("Name without its ending: cat"), "{found}");
+    assert!(found.contains("Starts with the letter c"), "{found}");
+    assert!(
+        found.contains("All files: Beach.JPG, notes.txt, cat.png, Budget.TXT, song.mp3"),
+        "{found}"
+    );
 
     let missing = run("text-tidy.vilok", b"TXT\n9\n");
     assert_success(&missing);
