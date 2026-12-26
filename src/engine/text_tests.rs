@@ -402,6 +402,21 @@ fn letter_positions_out_of_range_are_catchable_failures() {
 }
 
 #[test]
+fn candidate_first_and_last_letter_support_unicode() {
+    assert_eq!(
+        run(
+            "show first letter of \"বাংলা\"\nshow last letter of \"Hi!\"\nshow last letter of \"A😀\"",
+            ""
+        ),
+        "ব\n!\n😀\n",
+    );
+    let program = check("show first letter of \"\"").unwrap();
+    let error = program.run(&mut &b""[..], &mut Vec::new()).unwrap_err();
+    assert!(error.contains("This text is empty"), "{error}");
+    rejects("show last letter of 5", "'last letter of' works on text");
+}
+
+#[test]
 fn second_slice_works_in_tasks_and_records() {
     let source = "set tidy to clean using \"  Hello World  \"\nshow tidy\nset card to record\n    initial: letter 1 of \"Maya\"\n    rest: trimmed \" aya \"\nend record\nshow initial of card with rest of card\ntask clean using raw as text\n    set result to trimmed raw\n    replace every \" \" with \"_\" in result\n    give back lowercase of result\nend task";
     assert_eq!(run(source, ""), "hello_world\nM aya\n");

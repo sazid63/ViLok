@@ -672,6 +672,38 @@ fn parse_part<'a>(
         ))
     } else if matches!(token, "letter" | "letters") {
         letter_form(parts, pos, names, depth)
+    } else if token == "first"
+        && parts.get(*pos + 1) == Some(&"letter")
+        && parts.get(*pos + 2) == Some(&"of")
+    {
+        *pos += 3;
+        if *pos == parts.len() {
+            return Err("Add text after 'first letter of', like 'first letter of name'.".into());
+        }
+        let (text, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Text {
+            return Err(
+                "'first letter of' works on text. Use 'text from' to turn a number into text first."
+                    .into(),
+            );
+        }
+        Ok((Expression::FirstLetter(Box::new(text)), Kind::Text))
+    } else if token == "last"
+        && parts.get(*pos + 1) == Some(&"letter")
+        && parts.get(*pos + 2) == Some(&"of")
+    {
+        *pos += 3;
+        if *pos == parts.len() {
+            return Err("Add text after 'last letter of', like 'last letter of name'.".into());
+        }
+        let (text, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Text {
+            return Err(
+                "'last letter of' works on text. Use 'text from' to turn a number into text first."
+                    .into(),
+            );
+        }
+        Ok((Expression::LastLetter(Box::new(text)), Kind::Text))
     } else if matches!(token, "upper" | "lower")
         && parts.get(*pos + 1..=*pos + 2) == Some(&["case", "of"])
     {

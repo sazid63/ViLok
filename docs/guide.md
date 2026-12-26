@@ -223,3 +223,11 @@ end if
 clear numbers
 show length of numbers
 ```
+
+Candidate Unicode-safe first and last character access:
+
+```text
+set message to "Hello!"
+show first letter of message
+show last letter of message
+```

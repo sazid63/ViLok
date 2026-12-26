@@ -27,3 +27,7 @@ insert 15 at position 2 of numbers
 if numbers contains 20
     show "Found"
 end if
+
+set message to "Hello!"
+show first letter of message
+show last letter of message

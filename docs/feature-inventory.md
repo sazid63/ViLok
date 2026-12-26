@@ -30,6 +30,7 @@ not implemented. Approval lives only in [decisions.md](decisions.md).
 | Constants and tasks | `keep`, task inputs and returns, private task frames |
 | List processing | copy, reverse, combine, sort, unique, position, count, sublists, summaries |
 | List insert and clear | `insert value at position N of list`, `clear list`, natural `list contains value` |
+| First and last text letters | `first letter of text`, `last letter of text` |
 | Condition candidates | `otherwise if`, `repeat until`, `is between`, `is empty` |
 | Count candidates | `count from ... to ... as place`, stop and skip aliases |
 

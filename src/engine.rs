@@ -119,6 +119,8 @@ enum Expression<'a> {
     Joined(&'a str, Box<Expression<'a>>),
     /// Position, then the text.
     Letter(Box<Expression<'a>>, Box<Expression<'a>>),
+    FirstLetter(Box<Expression<'a>>),
+    LastLetter(Box<Expression<'a>>),
     /// First position, last position, then the text.
     Letters(
         Box<Expression<'a>>,
@@ -722,6 +724,24 @@ impl Expression<'_> {
                     letter_position(position.number_value(values, value_limit, list_budget)?)?;
                 let text = text.text(values, value_limit, list_budget)?;
                 letter_range(&text, position, position)
+            }
+            Self::FirstLetter(text) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                text.chars()
+                    .next()
+                    .map(|letter| Value::Text(letter.to_string().into()))
+                    .ok_or_else(|| {
+                        Fault::skippable("This text is empty, so it has no first letter.")
+                    })
+            }
+            Self::LastLetter(text) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                text.chars()
+                    .next_back()
+                    .map(|letter| Value::Text(letter.to_string().into()))
+                    .ok_or_else(|| {
+                        Fault::skippable("This text is empty, so it has no last letter.")
+                    })
             }
             Self::Letters(first, last, text) => {
                 let first =

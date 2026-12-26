@@ -148,7 +148,9 @@ fn control_flow_candidate_example_runs() {
     assert_success(&output);
     assert_eq!(
         text(&output.stdout).lines().collect::<Vec<_>>(),
-        vec!["Adult", "2", "1", "0", "No name", "1", "2", "3", "Found"]
+        vec![
+            "Adult", "2", "1", "0", "No name", "1", "2", "3", "Found", "H", "!"
+        ]
     );
 }
 

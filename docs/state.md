@@ -148,3 +148,4 @@ The number range, lowercase name rules, list caps, depth of 32 blocks and 32 bra
 | Count ranges | `count from 1 to 10 as place`, `count from 10 to 1 by 2 as place` | Candidate in this work; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
 | Loop-control aliases | `stop repeating`, `skip this item` | Candidate aliases for `break` and `continue`; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
 | List insertion and clearing | `insert 15 at position 2 of numbers`, `clear numbers`, `numbers contains 20` | Candidate list operations; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
+| First and last text letters | `first letter of message`, `last letter of message` | Candidate Unicode character access; not approved | Shared Rust engine; native and WASM | Autonomous roadmap branch |
