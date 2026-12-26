@@ -238,6 +238,26 @@ otherwise
     show "No discount."
 end if"#,
     },
+    Example {
+        id: "skip-failures",
+        category: "Practical examples",
+        title: "Skip a failed step",
+        difficulty: "Beginner+",
+        description: "Splits a bill and picks a drink, using try and otherwise when a step fails (from examples/try-basics.vilok).",
+        expected: "With inputs 0 and 7, prints that one person pays 30 and that there is no drink number 7.",
+        default_input: "0\n7",
+        code: include_str!("../../examples/try-basics.vilok"),
+    },
+    Example {
+        id: "text-tidy",
+        category: "Practical examples",
+        title: "Sort file names",
+        difficulty: "Intermediate",
+        description: "Sorts file names by kind with text checks, a task, a record, loops and try (from examples/text-tidy.vilok). No real files are touched.",
+        expected: "With inputs cat and 3, counts 2 pictures, 2 documents and 1 other, finds 1 match and shouts CAT.PNG.",
+        default_input: "cat\n3",
+        code: include_str!("../../examples/text-tidy.vilok"),
+    },
 ];
 
 pub const LESSONS: &[Lesson] = &[

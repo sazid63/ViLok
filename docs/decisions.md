@@ -124,6 +124,13 @@ show moved
 - Why: It gives programs the decided way to opt in to skipping failures, with no silent failures and no way past a host limit.
 - What was ruled out: The `... or skip` suffix, a `try` without `otherwise`, and catching check-time mistakes or resource limits. A name holding the failure reason (such as `problem`) and retrying are not part of this decision.
 
+### Text operations, first slice
+
+- Date: 2026-12-26
+- Decision: Sajid approved the proposed wording for `length of` (text), `contains`, `starts with`, `ends with`, `uppercase of` and `lowercase of`, subject to a grammar check. The check found no clash. Matching is exact; `length of` counts Unicode characters; case changes use Rust's standard Unicode rules and stop at the joined-text budget. `contains`, `starts`, `ends`, `uppercase` and `lowercase` are reserved. See [text-operations.md](design/text-operations.md).
+- Why: Chore scripts mostly work with names and typed answers, and text had no operations of its own.
+- What was ruled out: Case-insensitive variants of the checks (use `lowercase of` on both sides) and counting bytes. Trimming, replacing, splitting, joining and substrings are proposed separately and are not approved.
+
 ### Project license
 
 - Date: 2026-12-26
