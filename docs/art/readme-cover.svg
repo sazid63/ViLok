@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 256" width="900" height="256" role="img" aria-labelledby="t d">
+<title id="t">ViLok language studio</title><desc id="d">The ViLok monogram and the phrase “Read the program before you run it.” A sheet of source code follows a curved path to a check mark. The drawing remains complete without motion.</desc>
+<defs>
+  <linearGradient id="bg" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#0b1320"/><stop offset=".56" stop-color="#102a31"/><stop offset="1" stop-color="#1b1c39"/></linearGradient>
+  <linearGradient id="ink"><stop stop-color="#54e4ad"/><stop offset=".6" stop-color="#69d2f2"/><stop offset="1" stop-color="#b79cf5"/></linearGradient>
+  <pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#c2f4ef" opacity=".18"/></pattern>
+  <style>
+  text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}.mono{font-family:ui-monospace,Consolas,monospace}
+  @keyframes trace{from{stroke-dashoffset:272}to{stroke-dashoffset:0}}@keyframes settle{from{transform:translateY(6px)}to{transform:translateY(0)}}
+  @media(prefers-reduced-motion:no-preference){.pulse{animation:trace 2.5s ease-out both}.sheet{animation:settle 1s ease-out both}}
+  </style>
+</defs>
+<rect x="1" y="1" width="898" height="254" rx="22" fill="url(#bg)" stroke="#42605f"/>
+<path d="M414 0H878Q900 0 900 22V234Q900 256 878 256H380Z" fill="url(#dots)"/>
+<g transform="translate(35 37)">
+ <rect width="55" height="55" rx="13" fill="#0f1419" stroke="#448a76"/>
+ <path d="M11 14 21 40 33 14" fill="none" stroke="#40dda3" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M33 14V40H45" fill="none" stroke="#e8f7f2" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="104" y="70" fill="#a6ecd3" class="mono" font-size="14" letter-spacing="2">LANGUAGE STUDIO</text>
+<text x="32" y="167" fill="#f2fbf7" font-size="90" font-weight="750" letter-spacing="-5">ViLok</text>
+<text x="37" y="206" fill="#d5eae9" font-size="23">Read the program before you run it.</text>
+<g fill="none" stroke="url(#ink)" stroke-linecap="round">
+ <path d="M542 162C589 162 591 77 628 77S672 181 718 181S775 117 798 117" stroke-width="2.5" opacity=".48"/>
+ <path class="pulse" d="M542 162C589 162 591 77 628 77S672 181 718 181S775 117 798 117" pathLength="272" stroke-dasharray="272" stroke-width="3"/>
+</g>
+<g class="sheet" transform="translate(0 0)">
+ <path d="M461 74h57l23 24v87h-80Z" fill="#15282f" stroke="#69e1bd" stroke-width="2"/>
+ <path d="M518 74v24h23" fill="none" stroke="#69e1bd" stroke-width="2"/>
+ <g fill="none" stroke-width="3" stroke-linecap="round"><path d="M474 115h25m7 0h17m-49 14h14" stroke="#7addbd"/><path d="M497 129h30m-53 14h33" stroke="#bc9ded"/><path d="M474 157h17m7 0h17" stroke="#80cff0"/></g>
+</g>
+<g transform="translate(798 91)"><rect width="53" height="53" rx="16" fill="#21343c" stroke="#b9a1ef" stroke-width="2"/><path d="m14 27 9 9 17-20" fill="none" stroke="#baf4d8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g fill="url(#ink)"><circle cx="628" cy="77" r="5"/><circle cx="718" cy="181" r="5"/></g>
+</svg>

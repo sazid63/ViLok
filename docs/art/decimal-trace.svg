@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 190" width="820" height="190" role="img" aria-labelledby="t d">
+<title id="t">Follow the decimal example</title><desc id="d">The program multiplies 19.99 by 3 for a total of 59.97 and divides by 3 for an average of 19.99. Decorative signal bars briefly light up along the two output rows.</desc>
+<defs><linearGradient id="accent"><stop stop-color="#60e0b2"/><stop offset="1" stop-color="#a797ed"/></linearGradient><style>
+text{font-family:ui-monospace,'SFMono-Regular',Consolas,monospace}.small{font:600 13px system-ui,'Segoe UI',sans-serif;letter-spacing:1.5px}
+@keyframes light{0%{opacity:.2}60%,100%{opacity:1}}@keyframes move{0%{stroke-dashoffset:100}100%{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:no-preference){.signal{animation:move 1.8s ease-out .2s both}.line1{animation:light .6s ease-out .65s both}.line2{animation:light .6s ease-out 1.25s both}}
+</style></defs>
+<rect x="1" y="1" width="818" height="188" rx="18" fill="#0e1925" stroke="#3f5965"/>
+<path d="M18 1h784" stroke="url(#accent)" stroke-width="2"/>
+<text x="24" y="37" class="small" fill="#71e5bf">SOURCE / DECIMAL.VILOK</text>
+<text x="494" y="37" class="small" fill="#c6baff">TERMINAL / OUTPUT</text>
+<path d="M24 51H385M494 51H791" stroke="#38505d"/>
+<g font-size="20" fill="#e9f2f2"><text x="24" y="87"><tspan fill="#77e6c0">set</tspan> price to 19.99</text><text x="24" y="117"><tspan fill="#77e6c0">set</tspan> quantity to 3</text><text x="24" y="147"><tspan fill="#77e6c0">set</tspan> total to price * quantity</text></g>
+<path d="M416 105h49m-9-9 9 9-9 9" fill="none" stroke="#425f70" stroke-width="3" stroke-linecap="round"/><path class="signal" d="M416 105h49m-9-9 9 9-9 9" fill="none" pathLength="100" stroke-dasharray="100" stroke="url(#accent)" stroke-width="3" stroke-linecap="round"/>
+<g fill="#172d37"><rect x="489" y="65" width="299" height="42" rx="8"/><rect x="489" y="116" width="299" height="42" rx="8"/></g>
+<path class="line1" d="M492 75v22" stroke="#76e0b9" stroke-width="4" stroke-linecap="round"/><path class="line2" d="M492 126v22" stroke="#b6a2ef" stroke-width="4" stroke-linecap="round"/>
+<g font-size="22" fill="#f3f7fa"><text x="510" y="94">Total: <tspan fill="#85efd0">59.97</tspan></text><text x="510" y="145">Average: <tspan fill="#c7b6ff">19.99</tspan></text></g>
+</svg>
