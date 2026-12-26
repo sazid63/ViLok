@@ -1654,6 +1654,29 @@ fn candidate_list_insert_clear_and_membership_work() {
 }
 
 #[test]
+fn candidate_numeric_helpers_and_text_parts_work() {
+    assert_eq!(
+        run(
+            "show 2 to the power of 3\nshow square root of 81\nshow 15 percent of 200\nshow round 12.567 up\nshow round 12.567 down",
+            "",
+        ),
+        "8\n9\n30\n13\n12\n",
+    );
+
+    assert_eq!(
+        run(
+            "set repeated to \"Ha\" repeated 3 times\nshow repeated\nset clean to remove \"a\" from \"banana\"\nshow clean\nshow before \"-\" in \"Ada-Lovelace\"\nshow after \"-\" in \"Ada-Lovelace\"",
+            "",
+        ),
+        "HaHaHa\nbnn\nAda\nLovelace\n",
+    );
+
+    let program = check("show square root of -1").unwrap();
+    let error = program.run(&mut &b""[..], &mut Vec::new()).unwrap_err();
+    assert!(error.contains("A square root needs"));
+}
+
+#[test]
 fn immutable_constants_reject_reassignment_and_mutation() {
     assert_eq!(
         run(

@@ -106,6 +106,11 @@ enum Expression<'a> {
     RecordField(&'a str, &'a str),
     Absolute(Box<Expression<'a>>),
     Remainder(Box<Expression<'a>>, Box<Expression<'a>>),
+    Power(Box<Expression<'a>>, Box<Expression<'a>>),
+    SquareRoot(Box<Expression<'a>>),
+    Percent(Box<Expression<'a>>, Box<Expression<'a>>),
+    RoundUp(Box<Expression<'a>>),
+    RoundDown(Box<Expression<'a>>),
     Smaller(Box<Expression<'a>>, Box<Expression<'a>>),
     Larger(Box<Expression<'a>>, Box<Expression<'a>>),
     NumberFromText(Box<Expression<'a>>),
@@ -115,6 +120,10 @@ enum Expression<'a> {
     Uppercase(Box<Expression<'a>>),
     Lowercase(Box<Expression<'a>>),
     Trimmed(Box<Expression<'a>>),
+    TextRepeat(Box<Expression<'a>>, Box<Expression<'a>>),
+    TextRemove(Box<Expression<'a>>, Box<Expression<'a>>),
+    TextBefore(Box<Expression<'a>>, Box<Expression<'a>>),
+    TextAfter(Box<Expression<'a>>, Box<Expression<'a>>),
     /// Text, then the separator, or `None` to split at runs of white space.
     Split(Box<Expression<'a>>, Option<Box<Expression<'a>>>),
     Joined(&'a str, Box<Expression<'a>>),
@@ -618,6 +627,112 @@ impl Expression<'_> {
                     .map(Value::Number)
                     .map_err(|error| Fault::skippable(decimal_error(error)))
             }
+            Self::Power(base, exponent) => {
+                let Value::Number(base) = base.evaluate(values, value_limit, list_budget)? else {
+                    unreachable!("check requires a number here")
+                };
+                let Value::Number(exponent) =
+                    exponent.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires a number here")
+                };
+                let Some(exponent) = exponent.to_i64() else {
+                    return Err(Fault::skippable(
+                        "The power exponent must be a whole number.",
+                    ));
+                };
+                if exponent < 0 {
+                    return Err(Fault::skippable("The power exponent cannot be negative."));
+                }
+                let mut result = Decimal::parse("1").expect("1 is valid");
+                let mut remaining = exponent as u64;
+                let mut factor = base;
+                while remaining > 0 {
+                    if remaining % 2 == 1 {
+                        result = result
+                            .checked_mul(factor)
+                            .map_err(|error| Fault::skippable(decimal_error(error)))?;
+                    }
+                    remaining /= 2;
+                    if remaining > 0 {
+                        factor = factor
+                            .checked_mul(factor)
+                            .map_err(|error| Fault::skippable(decimal_error(error)))?;
+                    }
+                }
+                Ok(Value::Number(result))
+            }
+            Self::SquareRoot(expression) => {
+                let Value::Number(number) =
+                    expression.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires a number here")
+                };
+                if number.is_negative() {
+                    return Err(Fault::skippable(
+                        "A square root needs a zero or positive number.",
+                    ));
+                }
+                if number.is_zero() {
+                    return Ok(Value::Number(Decimal::ZERO));
+                }
+                let mut guess = if number > Decimal::parse("1").expect("1 is valid") {
+                    number
+                } else {
+                    Decimal::parse("1").expect("1 is valid")
+                };
+                for _ in 0..64 {
+                    let quotient = number
+                        .checked_div(guess)
+                        .map_err(|error| Fault::skippable(decimal_error(error)))?;
+                    let next = guess
+                        .checked_add(quotient)
+                        .and_then(|sum| sum.checked_div(Decimal::parse("2").expect("2 is valid")))
+                        .map_err(|error| Fault::skippable(decimal_error(error)))?;
+                    if next == guess {
+                        break;
+                    }
+                    guess = next;
+                }
+                Ok(Value::Number(guess))
+            }
+            Self::Percent(percent, value) => {
+                let (Value::Number(percent), Value::Number(value)) = (
+                    percent.evaluate(values, value_limit, list_budget)?,
+                    value.evaluate(values, value_limit, list_budget)?,
+                ) else {
+                    unreachable!("check requires numbers here")
+                };
+                percent
+                    .checked_mul(value)
+                    .and_then(|answer| {
+                        answer.checked_div(Decimal::parse("100").expect("100 is valid"))
+                    })
+                    .map(Value::Number)
+                    .map_err(|error| Fault::skippable(decimal_error(error)))
+            }
+            Self::RoundUp(expression) => {
+                let Value::Number(number) =
+                    expression.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires a number here")
+                };
+                number
+                    .round_up()
+                    .map(Value::Number)
+                    .map_err(|error| Fault::skippable(decimal_error(error)))
+            }
+            Self::RoundDown(expression) => {
+                let Value::Number(number) =
+                    expression.evaluate(values, value_limit, list_budget)?
+                else {
+                    unreachable!("check requires a number here")
+                };
+                number
+                    .round_down()
+                    .map(Value::Number)
+                    .map_err(|error| Fault::skippable(decimal_error(error)))
+            }
             Self::Remainder(left, right) => {
                 let Value::Number(left) = left.evaluate(values, value_limit, list_budget)? else {
                     unreachable!("check requires a number here")
@@ -693,6 +808,70 @@ impl Expression<'_> {
             Self::Trimmed(expression) => {
                 let text = expression.text(values, value_limit, list_budget)?;
                 Ok(Value::Text(text.trim().into()))
+            }
+            Self::TextRepeat(text, count) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                let count = count.number_value(values, value_limit, list_budget)?;
+                let Some(count) = count.to_i64() else {
+                    return Err(Fault::skippable("Use a whole-number repeat count."));
+                };
+                if count < 0 {
+                    return Err(Fault::skippable(
+                        "The text repeat count cannot be negative.",
+                    ));
+                }
+                let count = usize::try_from(count)
+                    .map_err(|_| Fault::skippable("The text repeat count is too large."))?;
+                let bytes = text
+                    .len()
+                    .checked_mul(count)
+                    .ok_or_else(|| Fault::from("The repeated text is too large."))?;
+                if bytes > value_limit {
+                    return Err(Fault::from(
+                        "The repeated text is too large. Use shorter text.",
+                    ));
+                }
+                Ok(Value::Text(text.repeat(count).into()))
+            }
+            Self::TextRemove(text, remove) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                let remove = remove.text(values, value_limit, list_budget)?;
+                if remove.is_empty() {
+                    return Err(Fault::skippable("Remove at least one character."));
+                }
+                let changed = text.replace(remove.as_ref(), "");
+                if changed.len() > value_limit {
+                    return Err(Fault::from(
+                        "The changed text is too large. Use shorter text.",
+                    ));
+                }
+                Ok(Value::Text(changed.into()))
+            }
+            Self::TextBefore(text, separator) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                let separator = separator.text(values, value_limit, list_budget)?;
+                if separator.is_empty() {
+                    return Err(Fault::skippable(
+                        "Use a separator with at least one character.",
+                    ));
+                }
+                let result = text
+                    .split_once(separator.as_ref())
+                    .map_or(text.as_ref(), |(before, _)| before);
+                Ok(Value::Text(result.to_string().into()))
+            }
+            Self::TextAfter(text, separator) => {
+                let text = text.text(values, value_limit, list_budget)?;
+                let separator = separator.text(values, value_limit, list_budget)?;
+                if separator.is_empty() {
+                    return Err(Fault::skippable(
+                        "Use a separator with at least one character.",
+                    ));
+                }
+                let result = text
+                    .split_once(separator.as_ref())
+                    .map_or("", |(_, after)| after);
+                Ok(Value::Text(result.to_string().into()))
             }
             Self::Split(expression, separator) => {
                 let text = expression.text(values, value_limit, list_budget)?;

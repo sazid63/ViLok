@@ -28,3 +28,11 @@ approved language behavior.
 | [text-tidy.vilok](../examples/text-tidy.vilok) | Text cleanup, split, join and search |
 | [try-basics.vilok](../examples/try-basics.vilok) | Approved `try` failure handling |
 | [control-flow-candidates.vilok](../examples/control-flow-candidates.vilok) | Candidate otherwise-if, repeat-until, empty text and count ranges |
+| [text-adventure.vilok](../examples/text-adventure.vilok) | Interactive choice and text comparison |
+| [contact-list.vilok](../examples/contact-list.vilok) | In-memory candidate records |
+| [unit-converter.vilok](../examples/unit-converter.vilok) | Decimal and percentage-style conversion |
+| [restaurant-billing.vilok](../examples/restaurant-billing.vilok) | Subtotal, tax and total |
+| [word-frequency.vilok](../examples/word-frequency.vilok) | Splitting and counting list values |
+| [todo-list.vilok](../examples/todo-list.vilok) | Adding, replacing and removing list items |
+| [payroll-demo.vilok](../examples/payroll-demo.vilok) | Fictional payroll records and deductions |
+| [interactive-calculator.vilok](../examples/interactive-calculator.vilok) | Candidate task composition and reusable arithmetic |

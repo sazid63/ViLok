@@ -241,3 +241,18 @@ set message to "Hello!"
 show first letter of message
 show last letter of message
 ```
+
+Candidate numeric and text helpers:
+
+```text
+show 2 to the power of 3
+show square root of 81
+show 15 percent of 200
+show round 12.567 up
+show round 12.567 down
+
+set repeated to "Ha" repeated 3 times
+set clean to remove "a" from "banana"
+show before "-" in "Ada-Lovelace"
+show after "-" in "Ada-Lovelace"
+```

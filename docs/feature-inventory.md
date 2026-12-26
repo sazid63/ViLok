@@ -32,6 +32,8 @@ not implemented. Approval lives only in [decisions.md](decisions.md).
 | List insert and clear | `insert value at position N of list`, `clear list`, natural `list contains value` |
 | First and last text letters | `first letter of text`, `last letter of text` |
 | Caught error text | `error message` inside candidate `try` / `otherwise` |
+| Numeric helpers | `to the power of`, `square root of`, `percent of`, `round ... up/down` |
+| Text helpers | repeated text, remove text, text before/after separators |
 | Condition candidates | `otherwise if`, `repeat until`, `is between`, `is empty` |
 | Count candidates | `count from ... to ... as place`, stop and skip aliases |
 

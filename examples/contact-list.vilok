@@ -1,0 +1,12 @@
+set maya to record
+name: "Maya"
+phone: "555-0101"
+end record
+set sajid to record
+name: "Sajid"
+phone: "555-0102"
+end record
+show name of maya
+show phone of maya
+show name of sajid
+show phone of sajid

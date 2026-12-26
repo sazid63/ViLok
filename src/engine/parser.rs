@@ -482,6 +482,19 @@ fn parse_part<'a>(
             return Err("Use 'absolute value of' with a number.".into());
         }
         Ok((Expression::Absolute(Box::new(value)), Kind::Number))
+    } else if token == "square"
+        && parts.get(*pos + 1) == Some(&"root")
+        && parts.get(*pos + 2) == Some(&"of")
+    {
+        *pos += 3;
+        if *pos == parts.len() {
+            return Err("Add a number after 'square root of', like 'square root of 81'.".into());
+        }
+        let (value, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Number {
+            return Err("Use 'square root of' with a number.".into());
+        }
+        Ok((Expression::SquareRoot(Box::new(value)), Kind::Number))
     } else if token == "remainder" && parts.get(*pos + 1) == Some(&"of") {
         *pos += 2;
         if *pos == parts.len() {
@@ -635,6 +648,58 @@ fn parse_part<'a>(
             );
         }
         Ok((Expression::Trimmed(Box::new(value)), Kind::Text))
+    } else if token == "remove" {
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err("Add text to remove, like 'remove \"a\" from name'.".into());
+        }
+        let (remove, remove_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if remove_kind != Kind::Text {
+            return Err("Use text with 'remove ... from ...'.".into());
+        }
+        if parts.get(*pos) != Some(&"from") {
+            return Err("Write 'remove \"a\" from name'.".into());
+        }
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err("Add the text to change after 'from'.".into());
+        }
+        let (text, text_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if text_kind != Kind::Text {
+            return Err("'remove' can only change text.".into());
+        }
+        Ok((
+            Expression::TextRemove(Box::new(text), Box::new(remove)),
+            Kind::Text,
+        ))
+    } else if token == "before" || token == "after" {
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err(format!(
+                "Add a separator after '{token}', like '{token} \",\" in row'."
+            ));
+        }
+        let (separator, separator_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if separator_kind != Kind::Text {
+            return Err(format!("The separator after '{token}' must be text."));
+        }
+        if parts.get(*pos) != Some(&"in") {
+            return Err(format!("Write '{token} \",\" in row'."));
+        }
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err(format!("Add text after 'in', like '{token} \",\" in row'."));
+        }
+        let (text, text_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if text_kind != Kind::Text {
+            return Err(format!("'{token}' works on text."));
+        }
+        let expression = if token == "before" {
+            Expression::TextBefore(Box::new(text), Box::new(separator))
+        } else {
+            Expression::TextAfter(Box::new(text), Box::new(separator))
+        };
+        Ok((expression, Kind::Text))
     } else if token == "split" {
         *pos += 1;
         if *pos == parts.len() {
@@ -920,6 +985,67 @@ fn parse_part<'a>(
     } else {
         let (value, kind) = term(token, names)?;
         *pos += 1;
+        if kind == Kind::Text && parts.get(*pos..=*pos + 2) == Some(&["repeated", "x", "times"]) {
+            return Err(
+                "Write '\"Ha\" repeated 3 times'. Put a whole-number count after 'repeated'."
+                    .into(),
+            );
+        }
+        if kind == Kind::Text && parts.get(*pos) == Some(&"repeated") {
+            *pos += 1;
+            if *pos == parts.len() {
+                return Err(
+                    "Add a whole-number count after 'repeated', like '\"Ha\" repeated 3 times'."
+                        .into(),
+                );
+            }
+            let (count, count_kind) = parse_part(parts, pos, names, depth + 1)?;
+            if count_kind != Kind::Number {
+                return Err("Use a whole-number repeat count for text.".into());
+            }
+            if parts.get(*pos) == Some(&"times") {
+                *pos += 1;
+            }
+            return Ok((
+                Expression::TextRepeat(Box::new(Expression::Single(value)), Box::new(count)),
+                Kind::Text,
+            ));
+        }
+        if kind == Kind::Number && parts.get(*pos..=*pos + 3) == Some(&["to", "the", "power", "of"])
+        {
+            *pos += 4;
+            if *pos == parts.len() {
+                return Err(
+                    "Add a whole-number exponent after 'to the power of', like '2 to the power of 3'."
+                        .into(),
+                );
+            }
+            let (exponent, exponent_kind) = parse_part(parts, pos, names, depth + 1)?;
+            if exponent_kind != Kind::Number {
+                return Err("The power exponent must be a whole number.".into());
+            }
+            return Ok((
+                Expression::Power(Box::new(Expression::Single(value)), Box::new(exponent)),
+                Kind::Number,
+            ));
+        }
+        if kind == Kind::Number
+            && parts.get(*pos) == Some(&"percent")
+            && parts.get(*pos + 1) == Some(&"of")
+        {
+            *pos += 2;
+            if *pos == parts.len() {
+                return Err("Add a number after 'percent of', like '15 percent of 200'.".into());
+            }
+            let (of, of_kind) = parse_part(parts, pos, names, depth + 1)?;
+            if of_kind != Kind::Number {
+                return Err("Use numbers with 'percent of'.".into());
+            }
+            return Ok((
+                Expression::Percent(Box::new(Expression::Single(value)), Box::new(of)),
+                Kind::Number,
+            ));
+        }
         Ok((Expression::Single(value), kind))
     }
 }
@@ -1003,6 +1129,28 @@ fn parse_expr<'a>(
     if parts.get(*pos) == Some(&"round") {
         *pos += 1;
         let inner_start = *pos;
+        if let Some(direction) = parts[*pos..]
+            .iter()
+            .position(|word| *word == "up" || *word == "down")
+        {
+            let direction = inner_start + direction;
+            if parts.get(direction + 1).is_some() {
+                return Err("Write 'round 12.567 up' or 'round 12.567 down'.".into());
+            }
+            let inner = &parts[inner_start..direction];
+            if inner.is_empty() {
+                return Err("Add a number to round up or down.".into());
+            }
+            let (rounded, kind) = expression(inner, names)?;
+            if kind != Kind::Number {
+                return Err("Only numbers can be rounded.".into());
+            }
+            *pos = direction + 1;
+            if parts[direction] == "up" {
+                return Ok((Expression::RoundUp(Box::new(rounded)), Kind::Number));
+            }
+            return Ok((Expression::RoundDown(Box::new(rounded)), Kind::Number));
+        }
         let inner_end;
         if parts.get(*pos) == Some(&"(") {
             let open = *pos;
@@ -2379,6 +2527,8 @@ impl<'a> Parser<'a> {
                         && !has_operator(parts)
                         && parts[0].starts_with('"')
                         && parts[0].ends_with('"')
+                        && !parts.get(1).is_some_and(|word| matches!(*word, "repeated"))
+                        && !parts.get(1).is_some_and(|word| matches!(*word, "repeated"))
                     {
                         return Err(
                             "The closing quote ends the text. Remove extra words or put them inside the quotes, like 'set message as text to \"Hello there\"'."
@@ -2422,6 +2572,7 @@ impl<'a> Parser<'a> {
                         && !has_operator(parts)
                         && parts[0].starts_with('"')
                         && parts[0].ends_with('"')
+                        && !parts.get(1).is_some_and(|word| matches!(*word, "repeated"))
                     {
                         return Err(
                             "The closing quote ends the text. Remove extra words or put them inside the quotes, like 'set message to \"Hello there\"'."
