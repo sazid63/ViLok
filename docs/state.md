@@ -57,6 +57,16 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
   the approved guide or specification. See
   [Draft PR #9](https://github.com/guide1212-blip/ViLok/pull/9).
 
+- Check before relying on the draft-branch notes above: PRs #52 to #58 merged the
+  records, list iteration, yes/no, explicit type, numeric operation, repeat-count
+  and task drafts into main, so `cargo run -- run` accepts that syntax today.
+  Their syntax is still not recorded as approved in [decisions.md](decisions.md),
+  and the guide and specification do not describe it.
+- A candidate `try` ... `otherwise` ... `end try` implementation is on
+  `work/try-otherwise-candidate` for open question 11. See
+  [error-handling.md](design/error-handling.md#candidate-implementation-not-approved).
+  It is not in the guide or the specification.
+
 - The bounded record foundation from PR #44 is still experimental. PR #52
   connected fixed-schema records to the parser and runner with proposed
   syntax, but the syntax is not approved language behavior. Its scope, limits,
@@ -108,4 +118,5 @@ The number range, lowercase name rules, list caps, depth of 32 blocks and 32 bra
 | Numeric operations | Proposal: `remainder of`, `absolute value of`, `smaller/larger of`, `number/text from` | Implemented on draft branch; wording and edge cases need review | Shared Rust decimal core; native/WASM validation passes | [Draft PR #8](https://github.com/guide1212-blip/ViLok/pull/8) |
 | Repeat-count expressions | Proposal: `repeat numeric_expression times` | Implemented on draft branch; extension needs review | Shared Rust engine; native/WASM validation passes | [Draft PR #9](https://github.com/guide1212-blip/ViLok/pull/9) |
 | Bounded tasks and returns | Proposal: typed scalar inputs, `give back`, and `set result to task using inputs` | Source-level draft implemented; semantics and scope need review | Shared Rust engine; native/WASM validation passes | [Draft PR #10](https://github.com/guide1212-blip/ViLok/pull/10) |
-| Structured failures | None approved | Internal Rust foundation only | Not exposed | #43 |
+| Structured failures | Proposal: `try`, `otherwise`, `end try` | Candidate source implementation on `work/try-otherwise-candidate`; keywords and the caught-failure list need Sajid | Shared Rust engine; native tests pass, WASM checked by CI | Draft PR from `work/try-otherwise-candidate` |
+| Text operations | Proposal: `length of` text, `contains`, `starts with`, `ends with`, `uppercase of`, `lowercase of` | Not implemented; see [text-operations.md](design/text-operations.md) | Not started | None |

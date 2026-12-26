@@ -86,3 +86,102 @@ So version 1 has no `retry` command. A person can run the program again, and "Do
 ## Program structure errors
 
 The checker should name both ends of a broken block, as in "Close the 'repeat' from line 3". Today it points to the opening line only.
+
+## Candidate implementation (not approved)
+
+Branch `work/try-otherwise-candidate` connects the `try` proposal above to the
+real parser and runner so it can be tried before Sajid decides question 11.
+It is not part of the guide or the specification. If Sajid picks other words
+or rules, only the parser arm and the tests change.
+
+### What the candidate accepts
+
+```text
+set people to 0
+try
+    set share to 30 / people
+    show "Each person pays" with share
+otherwise
+    show "Nobody to split with."
+end try
+```
+
+- `try` stands alone on its line. `otherwise` and `end try` are required.
+- Both blocks need at least one step. Note lines do not count, so an
+  `otherwise` with only notes is refused as a silent failure.
+- `try` blocks nest inside every other block, and other blocks nest inside
+  them. They count toward the 32-block limit.
+- `try` becomes a reserved word, so `set try to 4` is refused.
+
+### What it does at run time
+
+- When no step fails, the `otherwise` steps are skipped.
+- When a step fails with an ordinary data failure, the rest of the `try`
+  steps are skipped, the `otherwise` steps run once, and the program carries
+  on after `end try`. No message is shown for the caught failure; the
+  `otherwise` steps are the program's own message.
+- A failed step leaves its target unchanged. Steps that finished earlier stay
+  done, including list changes and shown lines.
+- A failure inside the `otherwise` steps is not caught by the same `try`. It
+  goes to the next `try` outside, or stops the run.
+- A failure inside a task call is caught by a `try` around the call. The
+  caller's values are kept.
+
+| Caught by `try` | Never caught (the run stops) |
+| --- | --- |
+| Dividing by zero, or a remainder after dividing by zero | The one-million step limit |
+| A result that is too large or too small | The output, answer and joined-text budgets |
+| A missing item number, or an item number that is 0, negative or not whole | A closed answer box (`Input ended`) |
+| `number from` text that is not a number | Running out of memory or a failed write |
+| A repeat count that is negative or not whole | List and record size caps, task call depth and task value limits |
+| `round` past the number range | Mistakes found by `check` before the run |
+
+The rule behind the right column: a resource limit always stops the run, so
+a script cannot use `try` to keep going past a limit the host set.
+
+In the engine, every run-time failure now carries a flag that says whether
+`try` may skip it. A failure that nobody marked is treated as "stops the run",
+so a new kind of error can never be skipped by accident.
+
+### What the checker does
+
+- The `otherwise` steps can only use names that were set before `try`,
+  because the `try` steps may stop on any line.
+- After `end try`, a name can be used only if both the `try` steps and the
+  `otherwise` steps set it, with the same kind. This is the same rule as
+  `if` and `otherwise`.
+
+### Diagnostics in the candidate
+
+| Mistake | Message |
+| --- | --- |
+| No `otherwise` | `Add 'otherwise' and the steps to run if a step fails, then close with 'end try'. A 'try' without 'otherwise' would hide failures.` |
+| No steps to try | `Put the steps to try between 'try' and 'otherwise'.` |
+| Empty `otherwise` | `Add at least one step after 'otherwise', like 'show "That did not work."', so a failure is never silent.` |
+| Two `otherwise` lines | `Use 'otherwise' only once in a 'try'; close the block with 'end try'.` |
+| Missing `end try` | `Close this 'try' with 'end try' on its own line.` |
+| Words after `try` | `Write 'try' on its own line, with the steps to try under it.` |
+
+### Choices for Sajid
+
+1. Keep `try` / `otherwise` / `end try`, or choose other words.
+2. Confirm the caught and never-caught lists above. The open points are a
+   closed answer box (the candidate stops the run) and the 64-byte limit on
+   `number from` text (the candidate treats it as a limit and stops).
+3. Confirm that a caught failure shows nothing by itself. A later step could
+   add a name such as `problem` that holds the reason.
+4. Confirm that `try` becomes a reserved word. Programs that use `try` as a
+   name would need a new name.
+5. After approval: add `try` to the guide, the specification, the start-word
+   hints, the playground highlighter and the editor extension (issue #45 owns
+   the editor highlighting).
+
+### Acceptance checks the candidate passes
+
+`src/engine/try_tests.rs` has 24 tests: normal runs, each caught failure kind,
+an unchanged target after a failed step, kept list changes, failures inside
+`for each`, `if` and task calls, nested `try`, a failure inside `otherwise`,
+the handler running once per failure, the step, output, joined-text and
+closed-answer stops, the step count, the checker's name rules, every
+diagnostic above and the block-depth limit. `examples/try-basics.vilok` runs
+both paths from the terminal, and `tests/examples.rs` checks it.

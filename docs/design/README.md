@@ -19,10 +19,11 @@ Everything in this folder is a **proposal** waiting for Sajid, except what [deci
 | [Data model](data-model.md) | Numbers, text, yes/no, lists, records |
 | [Bounded records](bounded-records.md) | Experimental internal record API, fixed and flexible layouts, resource limits |
 | [Program structure](program-structure.md) | Notes, tasks, private names, several files, add-ons |
-| [Error handling](error-handling.md) | Message shape, `try` / `otherwise`, when to retry |
+| [Error handling](error-handling.md) | Message shape, `try` / `otherwise`, when to retry, and the candidate `try` implementation |
 | [Structured failure](structured-failure.md) | Failure classes, `try`/`otherwise` semantics and the engine-integration path |
 | [Permission language](permission-language.md) | `allow` lines, approval screens, risky steps |
 | [Read-only capability proof](read-only-capability-proof.md) | Strengthened policy, threat matrix, native Windows evidence, comparison and go/no-go criteria |
+| [Text operations](text-operations.md) | `length of`, `contains`, `starts with`, `ends with`, `uppercase of`, `lowercase of` |
 | [Desktop apps](desktop-apps.md) | Windows, boxes, buttons, `when` |
 | [AI generation rules](ai-generation-rules.md) | Rules, common mistakes and evaluation tasks for AI-written ViLok |
 | [Roadmap](language-roadmap.md) | Feature scores and build order |

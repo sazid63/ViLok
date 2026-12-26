@@ -1,0 +1,19 @@
+note Candidate syntax: 'try' and 'otherwise' wait for Sajid's decision.
+note Splits a bill and keeps going when nobody is there to pay.
+set bill to 30
+ask for a number as people
+try
+    set share to round (bill / people) to 2 places
+    show "Each person pays" with share
+otherwise
+    set share to bill
+    show "Nobody to split with, so one person pays" with share
+end try
+set picks to list of "tea", "coffee", "juice"
+ask for a number as choice
+try
+    show "You picked" with item choice of picks
+otherwise
+    show "There is no drink number" with choice
+end try
+show "Done."
