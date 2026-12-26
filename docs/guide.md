@@ -81,6 +81,16 @@ end try
 
 If a step inside `try` fails, such as dividing by zero or asking for a missing item, ViLok skips the rest of the `try` steps and runs the `otherwise` steps. Steps that already ran stay done. `otherwise` is required, so a failure is never silent. Running out of steps or output, or a closed answer box, still stops the program.
 
+A candidate `error message` value is available only inside `otherwise`:
+
+```text
+try
+    set amount to number from answer
+otherwise
+    show error message
+end try
+```
+
 ## Change the quiz
 
 Open `examples/quiz.vilok`. Change the question to `What is 6 + 6?`, the expected answer to `12`, and the hint to `The answer is 12.` Save the file. From the repository folder, run `cargo run -- run examples/quiz.vilok`.

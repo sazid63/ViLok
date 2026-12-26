@@ -110,6 +110,7 @@ enum Expression<'a> {
     Larger(Box<Expression<'a>>, Box<Expression<'a>>),
     NumberFromText(Box<Expression<'a>>),
     TextFromNumber(Box<Expression<'a>>),
+    ErrorMessage,
     TextLength(Box<Expression<'a>>),
     Uppercase(Box<Expression<'a>>),
     Lowercase(Box<Expression<'a>>),
@@ -663,6 +664,14 @@ impl Expression<'_> {
                     unreachable!("check requires a number here")
                 };
                 Ok(Value::Text(number.to_string().into()))
+            }
+            Self::ErrorMessage => {
+                let Some(Value::Text(message)) = values.get("__vilok_error_message") else {
+                    return Err(Fault::skippable(
+                        "Use 'error message' only inside the 'otherwise' steps of 'try'.",
+                    ));
+                };
+                Ok(Value::Text(message.clone()))
             }
             Self::TextLength(expression) => {
                 let Value::Text(text) = expression.evaluate(values, value_limit, list_budget)?
@@ -1702,7 +1711,20 @@ impl<'a> Run<'a, '_> {
                     // Steps that finished before the failure stay done. Only a
                     // skippable failure runs the handler, and only once.
                     Err(fault) if fault.skippable => {
-                        let flow = self.block(handler)?;
+                        let previous = self.values.insert(
+                            "__vilok_error_message",
+                            Value::Text(fault.why.clone().into()),
+                        );
+                        let result = self.block(handler);
+                        match previous {
+                            Some(value) => {
+                                self.values.insert("__vilok_error_message", value);
+                            }
+                            None => {
+                                self.values.remove("__vilok_error_message");
+                            }
+                        }
+                        let flow = result?;
                         if flow != BlockFlow::Normal {
                             return Ok(flow);
                         }

@@ -186,6 +186,19 @@ fn a_name_set_on_both_paths_is_usable_after() {
 }
 
 #[test]
+fn candidate_error_message_is_available_in_otherwise() {
+    let output = run(
+        "try\nset amount to number from \"ten\"\notherwise\nshow error message\nend try",
+        "",
+    );
+    assert!(output.contains("This text is not a supported number"));
+
+    let program = check("show error message").unwrap();
+    let error = program.run(&mut &b""[..], &mut Vec::new()).unwrap_err();
+    assert!(error.contains("Use 'error message' only inside"));
+}
+
+#[test]
 fn otherwise_is_required() {
     rejects(
         "try\n    show \"x\"\nend try",

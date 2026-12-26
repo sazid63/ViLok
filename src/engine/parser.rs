@@ -536,6 +536,9 @@ fn parse_part<'a>(
             },
             Kind::Number,
         ))
+    } else if token == "error" && parts.get(*pos + 1) == Some(&"message") {
+        *pos += 2;
+        Ok((Expression::ErrorMessage, Kind::Text))
     } else if matches!(token, "number" | "text") && parts.get(*pos + 1) == Some(&"from") {
         let convert_to_number = token == "number";
         *pos += 2;
@@ -2478,6 +2481,7 @@ impl<'a> Parser<'a> {
                             .into(),
                     );
                 }
+                ["show", "error", "message"] => Action::Show(Expression::ErrorMessage),
                 ["show", parts @ ..] if is_unquoted_phrase(parts, names) => {
                     return Err(
                         "Put multi-word text in double quotes, like 'show \"Hello there\"'.".into(),
