@@ -147,6 +147,11 @@ show moved
 
 ## Open questions
 
+- Whether to approve candidate repeat-while, immutable `keep` constants,
+  composed acyclic task calls and no-result `do` procedures. The
+  implementation is documented in
+  [control composition](design/control-composition.md); recursion and cyclic
+  calls remain rejected.
 - Whether to approve candidate list-derived expressions and collection task
   inputs from `docs/design/data-processing.md`. A candidate optional-value
   representation, list-of-record kind and module model remain proposals.

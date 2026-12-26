@@ -170,6 +170,7 @@ enum Condition<'a> {
 
 enum Action<'a> {
     Set(&'a str, Expression<'a>),
+    Keep(&'a str, Expression<'a>),
     RecordCreate(&'a str, Vec<RecordEntry<'a>>),
     RecordSet(&'a str, &'a str, Expression<'a>),
     Show(Expression<'a>),
@@ -180,8 +181,10 @@ enum Action<'a> {
     /// `replace every old with new in name` on a text name.
     TextReplace(&'a str, Expression<'a>, Expression<'a>),
     TaskAssign(&'a str, &'a str, Vec<Expression<'a>>),
+    ProcedureCall(&'a str, Vec<Expression<'a>>),
     If(Condition<'a>, Program<'a>, Program<'a>),
     Repeat(Expression<'a>, Program<'a>),
+    RepeatWhile(Condition<'a>, Program<'a>),
     ForEach(&'a str, &'a str, Program<'a>),
     Range(
         &'a str,
@@ -223,9 +226,16 @@ struct TaskDefinition<'a> {
     return_line: usize,
 }
 
+struct ProcedureDefinition<'a> {
+    name: &'a str,
+    parameters: Vec<TaskParameter<'a>>,
+    body: Program<'a>,
+}
+
 pub struct Program<'a> {
     steps: Vec<Step<'a>>,
     tasks: Vec<TaskDefinition<'a>>,
+    procedures: Vec<ProcedureDefinition<'a>>,
 }
 
 type Values<'a> = HashMap<&'a str, Value>;
@@ -1038,7 +1048,9 @@ impl Condition<'_> {
 
 struct Run<'a, 'io> {
     values: Values<'a>,
+    constants: std::collections::HashSet<&'a str>,
     tasks: &'a [TaskDefinition<'a>],
+    procedures: &'a [ProcedureDefinition<'a>],
     reader: AnswerReader<'io>,
     output: LimitedWriter<'io>,
     value_limit: usize,
@@ -1056,7 +1068,21 @@ const MAX_TASK_CALL_DEPTH: usize = 16;
 const MAX_TASK_FRAME_VALUES: usize = 256;
 
 impl<'a> Run<'a, '_> {
+    fn reject_constant(&self, name: &str) -> Result<(), String> {
+        if self.constants.contains(name) {
+            Err(format!(
+                "'{name}' is a constant and cannot be changed. Use 'set' with a different name."
+            ))
+        } else {
+            Ok(())
+        }
+    }
     fn set_value(&mut self, name: &'a str, value: Value) -> Result<(), String> {
+        if self.constants.contains(name) {
+            return Err(format!(
+                "'{name}' is a constant and cannot be changed. Use 'set' with a different name."
+            ));
+        }
         if !self.values.contains_key(name) {
             if self.task_frame && self.values.len() >= MAX_TASK_FRAME_VALUES {
                 return Err(format!(
@@ -1164,6 +1190,14 @@ impl<'a> Run<'a, '_> {
             };
             self.count(*line)?;
             match action {
+                Action::Keep(name, expression) => {
+                    let value = expression
+                        .evaluate(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    self.set_value(name, value.clone())
+                        .map_err(|why| fail(why.into()))?;
+                    self.constants.insert(name);
+                }
                 Action::Set(name, expression) => {
                     let value = expression
                         .evaluate(&self.values, self.value_limit, &self.list_budget)
@@ -1205,6 +1239,7 @@ impl<'a> Run<'a, '_> {
                         .map_err(|why| fail(why.into()))?;
                 }
                 Action::RecordSet(name, field, expression) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
                     let value = expression
                         .evaluate(&self.values, self.value_limit, &self.list_budget)
                         .map_err(fail)?;
@@ -1228,11 +1263,13 @@ impl<'a> Run<'a, '_> {
                     }
                 }
                 Action::Ask(name, kind) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
                     let answer = self.ask(name, *kind).map_err(|why| fail(why.into()))?;
                     self.set_value(name, answer)
                         .map_err(|why| fail(why.into()))?;
                 }
                 Action::ListAdd(name, expression) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
                     let value = expression
                         .evaluate(&self.values, self.value_limit, &self.list_budget)
                         .map_err(fail)?;
@@ -1243,6 +1280,7 @@ impl<'a> Run<'a, '_> {
                         .map_err(|error| fail(error.to_string().into()))?;
                 }
                 Action::ListRemove(name, index) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
                     let index = list_index(index.number(&self.values))
                         .map_err(|why| fail(Fault::skippable(why)))?;
                     let mut list = list_value_mut(&mut self.values, name).borrow_mut();
@@ -1252,6 +1290,7 @@ impl<'a> Run<'a, '_> {
                         .map_err(|error| fail(error.to_string().into()))?;
                 }
                 Action::ListReplace(name, index, expression) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
                     let index = list_index(index.number(&self.values))
                         .map_err(|why| fail(Fault::skippable(why)))?;
                     let list = list_value_mut(&mut self.values, name).borrow();
@@ -1266,6 +1305,50 @@ impl<'a> Run<'a, '_> {
                         .borrow_mut()
                         .replace_at(index, element)
                         .map_err(|error| fail(error.to_string().into()))?;
+                }
+                Action::ProcedureCall(procedure_name, arguments) => {
+                    let procedure = self
+                        .procedures
+                        .iter()
+                        .find(|procedure| procedure.name == *procedure_name)
+                        .expect("checked procedure calls have a definition");
+                    if self.task_depth >= MAX_TASK_CALL_DEPTH {
+                        return Err(fail("This run reached its task call-depth limit.".into()));
+                    }
+                    let mut argument_values = Vec::new();
+                    for argument in arguments {
+                        argument_values.push(
+                            argument
+                                .evaluate(&self.values, self.value_limit, &self.list_budget)
+                                .map_err(fail)?,
+                        );
+                    }
+                    if argument_values.len() != procedure.parameters.len() {
+                        return Err(fail(
+                            "This task procedure has the wrong number of inputs.".into(),
+                        ));
+                    }
+                    let mut frame = HashMap::new();
+                    for (parameter, value) in procedure.parameters.iter().zip(argument_values) {
+                        if value.kind() != parameter.kind {
+                            return Err(fail(Fault::from(format!(
+                                "Input '{}' for task '{}' has the wrong kind.",
+                                parameter.name, procedure.name
+                            ))));
+                        }
+                        frame.insert(parameter.name, value);
+                    }
+                    let caller_values = std::mem::replace(&mut self.values, frame);
+                    let caller_constants = std::mem::take(&mut self.constants);
+                    let caller_task_frame = self.task_frame;
+                    self.task_depth += 1;
+                    self.task_frame = true;
+                    let result = self.block(&procedure.body);
+                    self.task_depth -= 1;
+                    self.task_frame = caller_task_frame;
+                    self.values = caller_values;
+                    self.constants = caller_constants;
+                    result?;
                 }
                 Action::TaskAssign(name, task_name, arguments) => {
                     let task = self
@@ -1311,6 +1394,7 @@ impl<'a> Run<'a, '_> {
                     }
 
                     let caller_values = std::mem::replace(&mut self.values, frame);
+                    let caller_constants = std::mem::take(&mut self.constants);
                     let caller_task_frame = self.task_frame;
                     self.task_depth += 1;
                     self.task_frame = true;
@@ -1338,6 +1422,7 @@ impl<'a> Run<'a, '_> {
                     self.task_depth -= 1;
                     self.task_frame = caller_task_frame;
                     self.values = caller_values;
+                    self.constants = caller_constants;
                     let value = result?;
                     if value.kind() != task.return_kind {
                         return Err(fail("The task returned a value of the wrong kind.".into()));
@@ -1382,6 +1467,20 @@ impl<'a> Run<'a, '_> {
                         }
                     }
                 }
+                Action::RepeatWhile(condition, body) => loop {
+                    self.count(*line).map_err(|why| fail(why.into()))?;
+                    let matched = condition
+                        .evaluate(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    if !matched {
+                        break;
+                    }
+                    match self.block(body)? {
+                        BlockFlow::Normal => {}
+                        BlockFlow::Continue => continue,
+                        BlockFlow::Break => break,
+                    }
+                },
                 Action::ForEach(name, list_name, body) => {
                     let Some(Value::List(list)) = self.values.get(list_name) else {
                         unreachable!("check requires a list here")
@@ -1484,6 +1583,7 @@ impl<'a> Run<'a, '_> {
                 Action::Break => return Ok(BlockFlow::Break),
                 Action::Continue => return Ok(BlockFlow::Continue),
                 Action::TextReplace(name, old, new) => {
+                    self.reject_constant(name).map_err(|why| fail(why.into()))?;
                     let old = old
                         .text(&self.values, self.value_limit, &self.list_budget)
                         .map_err(fail)?;
@@ -1548,7 +1648,9 @@ impl<'a> Program<'a> {
     ) -> Result<(), String> {
         let mut run = Run {
             values: Values::new(),
+            constants: std::collections::HashSet::new(),
             tasks: &self.tasks,
+            procedures: &self.procedures,
             reader: AnswerReader::new(input, budgets),
             output: LimitedWriter::new(output, budgets.output_bytes),
             value_limit: budgets.value_bytes,

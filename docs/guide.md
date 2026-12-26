@@ -140,3 +140,19 @@ show average of prices
 reverse, combine, sort and unique operations make separate bounded lists.
 Text and numeric kinds cannot be mixed. See
 [the list-processing candidate](design/data-processing.md).
+
+## Candidate repeat-while, constants and task composition
+
+```text
+keep limit to 5
+set turn to 0
+repeat while turn is less than limit
+    set turn to turn + 1
+    show turn
+end repeat
+```
+
+`keep` creates a name that cannot be reassigned or mutated. `repeat while`
+checks a full comparison or yes/no value before each round. `break` and
+`continue` keep their nearest-loop behavior. See
+[the control composition candidate](design/control-composition.md).

@@ -1,12 +1,14 @@
 use super::{content::is_note_line, escape_html, json_string};
 
 const BLOCK_WORDS: &[&str] = &["if", "otherwise", "repeat", "times", "try"];
-const CMD_WORDS: &[&str] = &["set", "show", "ask", "add", "remove", "replace"];
+const CMD_WORDS: &[&str] = &[
+    "set", "keep", "show", "ask", "add", "remove", "replace", "do",
+];
 const OP_WORDS: &[&str] = &[
     "to", "from", "is", "in", "not", "more", "less", "than", "at", "least", "most", "and", "or",
     "with", "down", "by", "break", "continue", "contains", "starts", "ends", "joined", "every",
     "through", "spaces", "copy", "reverse", "combine", "sorted", "unique", "items", "position",
-    "count", "sum", "minimum", "maximum", "average",
+    "count", "sum", "minimum", "maximum", "average", "while",
 ];
 const KW_WORDS: &[&str] = &[
     "for",

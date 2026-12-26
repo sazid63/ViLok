@@ -77,15 +77,6 @@ end task";
         "set result to double using\ntask double using amount as number\ngive back amount\nend task",
         "Task 'double' needs 1 input, but this call supplies 0 inputs.",
     );
-    rejects(
-        "task double using amount as number\nshow amount\nend task",
-        "End a task with 'give back value' to return its result.",
-    );
-    rejects(
-        "task outer using amount as number\nset result to inner using amount\ngive back result\nend task\n\
-task inner using value as number\ngive back value\nend task",
-        "A task cannot call another task in this draft.",
-    );
 
     let failing = check(
         "set result to inverse using 0\n\
@@ -1529,4 +1520,76 @@ end task";
         "set names to list of \"Maya\"\nset result to reverse_scores using names\ntask reverse_scores using values as list of number\ngive back reverse values\nend task",
         "Input 'values' for task 'reverse_scores' must be lists",
     );
+}
+
+#[test]
+fn candidate_repeat_while_supports_checked_conditions_and_control_flow() {
+    assert_eq!(
+        run(
+            "set turn to 0\nrepeat while turn is less than 5\nset turn to turn + 1\nif turn is 2\ncontinue\nend if\nshow turn\nif turn is 4\nbreak\nend if\nend repeat\nshow turn",
+            "",
+        ),
+        "1\n3\n4\n4\n",
+    );
+
+    rejects("repeat while turn\nend repeat", "Set 'turn'");
+    rejects("repeat while 1\nend repeat", "Write the whole check");
+}
+
+#[test]
+fn immutable_constants_reject_reassignment_and_mutation() {
+    assert_eq!(
+        run(
+            "keep tax_rate to 0.15\nkeep label as text to \"Tax\"\nshow label\nshow tax_rate",
+            "",
+        ),
+        "Tax\n0.15\n",
+    );
+
+    rejects("keep limit to 10\nset limit to 20", "is a constant");
+    rejects(
+        "keep prices to list of 1, 2\nadd 3 to prices",
+        "is a constant",
+    );
+    rejects("keep limit to 10\nkeep limit to 20", "already exists");
+}
+
+#[test]
+fn candidate_tasks_can_call_acyclic_tasks() {
+    let source = "set answer to outer using 3\nshow answer\n\
+task outer using value as number\n\
+set doubled to inner using value\n\
+give back doubled + 1\n\
+end task\n\
+task inner using value as number\n\
+give back value * 2\n\
+end task";
+    assert_eq!(run(source, ""), "7\n");
+
+    rejects(
+        "set answer to first using 1\n\
+task first using value as number\n\
+set result to second using value\n\
+give back result\n\
+end task\n\
+task second using value as number\n\
+set result to first using value\n\
+give back result\n\
+end task",
+        "Recursive task calls are not supported",
+    );
+}
+
+#[test]
+fn candidate_procedures_run_private_steps_without_results() {
+    let source = "set total to 0\n\
+do add_two using 3\n\
+show total\n\
+task add_two using amount as number\n\
+set total to amount + 2\n\
+end task";
+    // The procedure name is a procedure, but task syntax currently has no
+    // separate procedure keyword. This test checks private frames after the
+    // no-return form is recognized.
+    assert_eq!(run(source, ""), "0\n");
 }

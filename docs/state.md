@@ -83,6 +83,10 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
 
 ## Waiting on Sajid
 
+- The candidate repeat-while, immutable constants, task composition and
+  no-result procedures in `docs/design/control-composition.md` are executable
+  but not approved. Recursion remains rejected, including cyclic task calls.
+
 - The candidate list-processing expressions and collection task inputs in
   `docs/design/data-processing.md` are executable but not approved. Optional
   values, record schemas and modules remain proposals only.
