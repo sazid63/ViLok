@@ -1,9 +1,10 @@
 # Text operations
 
-**Status:** the first slice (six forms) was approved on 2026-12-26 and is
-built; see [decisions.md](../decisions.md#text-operations-first-slice). The
-second slice below is a **proposal** waiting for Sajid. Nothing in it is
-ViLok syntax yet.
+**Status:** both slices were approved on 2026-12-26 and are built; see
+[decisions.md](../decisions.md#text-operations-first-slice) and
+[the second slice decision](../decisions.md#text-operations-second-slice).
+`first` / `last ... letters` was dropped when it was built, because
+reserving `first` broke an existing program.
 
 ## Why this is next
 
@@ -105,7 +106,7 @@ use.
 
 ## Second slice: proposal for Sajid
 
-Sajid asked for trimming, replacing, splitting, joining, safe substrings and
+**Built as approved, without `first` / `last ... letters`.** Sajid asked for trimming, replacing, splitting, joining, safe substrings and
 text equality. Each form below was checked against the current grammar; the
 notes say where an obvious wording would clash and why another was picked.
 None of it is built.

@@ -108,7 +108,7 @@ fn checks_make_yes_no_values() {
 
 #[test]
 fn operations_work_in_lists_records_and_tasks() {
-    let source = "set names to list of \"ana\", \"bo\"\nadd uppercase of item 1 of names to names\nshow names\nset person to record\n    name: lowercase of \"MAYA\"\n    letters: length of \"Maya\"\nend record\nshow name of person with letters of person\nset shout to loud using \"hey\"\nshow shout\ntask loud using words as text\n    give back uppercase of words\nend task";
+    let source = "set names to list of \"ana\", \"bo\"\nadd uppercase of item 1 of names to names\nshow names\nset person to record\n    name: lowercase of \"MAYA\"\n    size: length of \"Maya\"\nend record\nshow name of person with size of person\nset shout to loud using \"hey\"\nshow shout\ntask loud using words as text\n    give back uppercase of words\nend task";
     assert_eq!(run(source, ""), "ana, bo, ANA\nmaya 4\nHEY\n");
 }
 
@@ -217,6 +217,251 @@ fn common_slips_get_the_right_word() {
 #[test]
 fn the_new_words_are_reserved() {
     for word in ["contains", "starts", "ends", "uppercase", "lowercase"] {
+        rejects(&format!("set {word} to 1"), "is a reserved word.");
+    }
+}
+
+// --- Second slice: trimmed, replace every, split, joined by, letters ---
+
+fn run_budget(source: &str, budgets: &Budgets) -> (String, Result<(), String>) {
+    let mut out = Vec::new();
+    let result = check(source)
+        .unwrap()
+        .run_with_budgets(&mut &b""[..], &mut out, budgets);
+    (String::from_utf8(out).unwrap(), result)
+}
+
+#[test]
+fn trimmed_removes_white_space_at_both_ends_only() {
+    assert_eq!(
+        run("show \"[\" with trimmed \"  a  b  \" with \"]\"", ""),
+        "[ a  b ]\n"
+    );
+    assert_eq!(run("show length of trimmed \"\"", ""), "0\n");
+    // A non-breaking space and an ideographic space are Unicode white space.
+    assert_eq!(run("show length of trimmed \"\u{a0}x\u{3000}\"", ""), "1\n");
+    let answer = "ask for text as name\nset name to trimmed name\nshow length of name";
+    assert_eq!(run(answer, "   Sam   \n"), "name: 3\n");
+}
+
+#[test]
+fn replace_every_changes_all_matches_in_one_pass() {
+    let source = "set story to \"the cat sat on the cat mat\"\nreplace every \"cat\" with \"dog\" in story\nshow story";
+    assert_eq!(run(source, ""), "the dog sat on the dog mat\n");
+    let grow = "set s to \"aXa\"\nreplace every \"a\" with \"aa\" in s\nshow s";
+    assert_eq!(run(grow, ""), "aaXaa\n");
+    let none = "set s to \"\"\nreplace every \"x\" with \"y\" in s\nshow length of s";
+    assert_eq!(run(none, ""), "0\n");
+    let remove = "set s to \"a-b-c\"\nreplace every \"-\" with \"\" in s\nshow s";
+    assert_eq!(run(remove, ""), "abc\n");
+    let accents = "set s to \"café café\"\nreplace every \"é\" with \"e\" in s\nshow s";
+    assert_eq!(run(accents, ""), "cafe cafe\n");
+}
+
+#[test]
+fn replace_every_keeps_the_old_text_when_the_budget_stops_it() {
+    let budgets = Budgets {
+        value_bytes: 8,
+        ..Budgets::default()
+    };
+    let source = "set s to \"aaaa\"\ntry\n    replace every \"a\" with \"bbb\" in s\notherwise\n    show \"caught\"\nend try\nshow s";
+    let (out, result) = run_budget(source, &budgets);
+    assert!(!out.contains("caught"));
+    let error = result.unwrap_err();
+    assert!(error.contains("The changed text is too large."), "{error}");
+}
+
+#[test]
+fn an_empty_search_found_at_run_time_can_be_caught() {
+    let source = "set nothing_here to \"\"\nset s to \"abc\"\ntry\n    replace every nothing_here with \"x\" in s\notherwise\n    show \"empty search\"\nend try\nshow s";
+    assert_eq!(run(source, ""), "empty search\nabc\n");
+}
+
+#[test]
+fn split_at_a_separator_keeps_empty_pieces() {
+    let source = "set parts to split \",a,,b,\" at \",\"\nshow length of parts\nshow item 2 of parts\nshow length of item 3 of parts";
+    assert_eq!(run(source, ""), "5\na\n0\n");
+    let multi = "set parts to split \"x→y→z\" at \"→\"\nshow parts";
+    assert_eq!(run(multi, ""), "x, y, z\n");
+    let missing = "set parts to split \"abc\" at \",\"\nshow parts";
+    assert_eq!(run(missing, ""), "abc\n");
+}
+
+#[test]
+fn split_at_spaces_skips_runs_of_white_space() {
+    let source =
+        "set words to split \"  one   two three \" at spaces\nshow length of words\nshow words";
+    assert_eq!(run(source, ""), "3\none, two, three\n");
+}
+
+#[test]
+fn split_into_no_words_is_a_catchable_failure() {
+    let source = "try\n    set words to split \"   \" at spaces\n    show words\notherwise\n    show \"no words\"\nend try";
+    assert_eq!(run(source, ""), "no words\n");
+    let sep = "set sep to \"\"\ntry\n    set parts to split \"ab\" at sep\n    show parts\notherwise\n    show \"empty separator\"\nend try";
+    assert_eq!(run(sep, ""), "empty separator\n");
+}
+
+#[test]
+fn split_stops_at_the_list_item_limit() {
+    let source = format!(
+        "try\n    set parts to split \"{}\" at \",\"\notherwise\n    show \"caught\"\nend try",
+        ",".repeat(10_000)
+    );
+    let (out, result) = run_budget(&source, &Budgets::default());
+    assert!(!out.contains("caught"));
+    let error = result.unwrap_err();
+    assert!(error.contains("at most 10000 items"), "{error}");
+}
+
+#[test]
+fn a_split_list_works_like_any_list() {
+    let source = "set words to split \"red green blue\" at spaces\nadd \"pink\" to words\nset count to 0\nfor each word in words\n    if word contains \"e\"\n        set count to count + 1\n    end if\nend for\nshow count\nshow words joined by \"/\"";
+    assert_eq!(run(source, ""), "3\nred/green/blue/pink\n");
+}
+
+#[test]
+fn joined_by_writes_numbers_like_show() {
+    let source = "set prices to list of 1, 2.50, -3\nshow prices joined by \" + \"";
+    assert_eq!(run(source, ""), "1 + 2.5 + -3\n");
+    let single = "set one to list of \"only\"\nshow one joined by \", \"";
+    assert_eq!(run(single, ""), "only\n");
+}
+
+#[test]
+fn joined_by_stops_at_the_joined_text_budget() {
+    let budgets = Budgets {
+        value_bytes: 6,
+        ..Budgets::default()
+    };
+    let source = "set words to list of \"abc\", \"def\"\nshow words joined by \", \"";
+    let (out, result) = run_budget(source, &budgets);
+    assert!(out.is_empty());
+    let error = result.unwrap_err();
+    assert!(error.contains("The joined text is too large."), "{error}");
+}
+
+#[test]
+fn letter_forms_count_characters_from_one() {
+    assert_eq!(run("show letter 1 of \"Maya\"", ""), "M\n");
+    assert_eq!(run("show letter 4 of \"Maya\"", ""), "a\n");
+    assert_eq!(run("show letters 2 through 3 of \"café\"", ""), "af\n");
+    assert_eq!(run("show letters 2 through 2 of \"日本語\"", ""), "本\n");
+    assert_eq!(run("show letters 1 through 2 of \"café\"", ""), "ca\n");
+    assert_eq!(run("show letters 1 through 3 of \"abc\"", ""), "abc\n");
+    // An accent typed as its own character counts as its own letter.
+    assert_eq!(run("show length of \"e\u{301}\"", ""), "2\n");
+    assert_eq!(run("show letter 1 of \"e\u{301}\"", ""), "e\n");
+}
+
+#[test]
+fn letter_positions_out_of_range_are_catchable_failures() {
+    for (expression, message) in [
+        (
+            "letter 5 of \"Maya\"",
+            "This text has 4 letters, so there is no letter 5.",
+        ),
+        (
+            "letter 0 of \"Maya\"",
+            "Use a positive whole number for a letter number",
+        ),
+        (
+            "letter -1 of \"Maya\"",
+            "Use a positive whole number for a letter number",
+        ),
+        (
+            "letter 1.5 of \"Maya\"",
+            "Use a positive whole number for a letter number",
+        ),
+        (
+            "letter 1 of \"\"",
+            "This text has 0 letters, so there is no letter 1.",
+        ),
+        (
+            "letters 3 through 2 of \"Maya\"",
+            "Letters 3 through 2 run backwards.",
+        ),
+        ("letters 2 through 9 of \"Maya\"", "there is no letter 9."),
+        (
+            "letter 99999999999999999999 of \"Maya\"",
+            "This number is too large",
+        ),
+    ] {
+        let plain = format!("show {expression}");
+        if let Ok(program) = check(&plain) {
+            let error = program.run(&mut &b""[..], &mut Vec::new()).unwrap_err();
+            assert!(error.contains(message), "{expression}: {error}");
+            let caught =
+                format!("try\n    show {expression}\notherwise\n    show \"caught\"\nend try");
+            assert_eq!(run(&caught, ""), "caught\n", "{expression}");
+        } else {
+            let error = check(&plain).err().unwrap();
+            assert!(error.contains(message), "{expression}: {error}");
+        }
+    }
+}
+
+#[test]
+fn second_slice_works_in_tasks_and_records() {
+    let source = "set tidy to clean using \"  Hello World  \"\nshow tidy\nset card to record\n    initial: letter 1 of \"Maya\"\n    rest: trimmed \" aya \"\nend record\nshow initial of card with rest of card\ntask clean using raw as text\n    set result to trimmed raw\n    replace every \" \" with \"_\" in result\n    give back lowercase of result\nend task";
+    assert_eq!(run(source, ""), "hello_world\nM aya\n");
+}
+
+#[test]
+fn second_slice_refuses_wrong_kinds_and_wording() {
+    rejects("show trimmed 5", "'trimmed' works on text.");
+    rejects("show split 5 at \",\"", "'split' works on text.");
+    rejects("show split \"a\" \",\"", "Add 'at' and where to split");
+    rejects("show split \"a\" at 5", "Split at text");
+    rejects(
+        "show split \"a\" at \"\"",
+        "Split at something with at least one character",
+    );
+    rejects("set n to 5\nshow n joined by \",\"", "'n' is not a list.");
+    rejects(
+        "set flags to list of yes, no\nshow flags joined by \",\"",
+        "'joined by' works on lists of text or numbers.",
+    );
+    rejects(
+        "show letters 2 to 3 of \"Maya\"",
+        "Write 'through' between the numbers",
+    );
+    rejects(
+        "show letter \"a\" of \"Maya\"",
+        "Use a whole number for the letter position",
+    );
+    rejects(
+        "show letters 2 of \"Maya\"",
+        "Write 'letters 2 through 4 of name'.",
+    );
+    rejects("show letter 1 of 5", "'letter' works on text.");
+    rejects(
+        "set n to 5\nreplace every \"a\" with \"b\" in n",
+        "'replace every' changes text. 'n' is a number.",
+    );
+    rejects(
+        "set s to \"x\"\nreplace every \"a\" in s",
+        "Write 'replace every \"cat\" with \"dog\" in story'.",
+    );
+    rejects(
+        "set s to \"x\"\nreplace every 1 with \"b\" in s",
+        "Replace text with text",
+    );
+    rejects(
+        "set s to \"x\"\nreplace every \"\" with \"b\" in s",
+        "Look for at least one character to replace.",
+    );
+    rejects(
+        "replace every \"a\" with \"b\" in missing",
+        "'missing' might have no value here.",
+    );
+}
+
+#[test]
+fn the_second_slice_words_are_reserved() {
+    for word in [
+        "trimmed", "every", "split", "spaces", "joined", "letter", "letters", "through",
+    ] {
         rejects(&format!("set {word} to 1"), "is a reserved word.");
     }
 }
