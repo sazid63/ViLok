@@ -1537,6 +1537,84 @@ fn candidate_repeat_while_supports_checked_conditions_and_control_flow() {
 }
 
 #[test]
+fn candidate_repeat_until_supports_checked_conditions_and_control_flow() {
+    assert_eq!(
+        run(
+            "set turn to 0\nrepeat until turn is 5\nset turn to turn + 1\nif turn is 2\ncontinue\nend if\nshow turn\nif turn is 4\nbreak\nend if\nend repeat\nshow turn",
+            "",
+        ),
+        "1\n3\n4\n4\n",
+    );
+
+    assert_eq!(
+        run(
+            "set turn to 0\nrepeat until turn is at least 3\nset turn to turn + 1\nend repeat\nshow turn",
+            "",
+        ),
+        "3\n",
+    );
+
+    rejects("repeat until turn\nend repeat", "Set 'turn'");
+    rejects("repeat until 1\nend repeat", "Write the whole check");
+}
+
+#[test]
+fn candidate_otherwise_if_supports_nested_chains() {
+    assert_eq!(
+        run(
+            "set age to 70\nif age is more than 65\nshow \"Senior\"\notherwise if age is more than 17\nshow \"Adult\"\notherwise\nshow \"Child\"\nend if",
+            "",
+        ),
+        "Senior\n",
+    );
+
+    assert_eq!(
+        run(
+            "set age to 20\nif age is more than 65\nshow \"Senior\"\notherwise if age is more than 17\nshow \"Adult\"\notherwise\nshow \"Child\"\nend if",
+            "",
+        ),
+        "Adult\n",
+    );
+
+    assert_eq!(
+        run(
+            "set age to 10\nif age is more than 65\nshow \"Senior\"\notherwise if age is more than 17\nshow \"Adult\"\notherwise\nshow \"Child\"\nend if",
+            "",
+        ),
+        "Child\n",
+    );
+
+    rejects(
+        "set age to 10\nif age is 10\nshow \"Yes\"\notherwise perhaps\nshow \"No\"\nend if",
+        "Write 'otherwise if",
+    );
+}
+
+#[test]
+fn candidate_between_and_empty_conditions_are_inclusive() {
+    assert_eq!(
+        run(
+            "set score to 50\nif score is between 50 and 100\nshow \"Passed\"\nend if\nset name to \"\"\nif name is empty\nshow \"No name\"\nend if\nset name to \"Maya\"\nif name is not empty\nshow name\nend if",
+            "",
+        ),
+        "Passed\nNo name\nMaya\n",
+    );
+
+    assert_eq!(
+        run(
+            "set score to 49\nif score is not between 50 and 100\nshow \"Outside\"\notherwise\nshow \"Inside\"\nend if",
+            "",
+        ),
+        "Outside\n",
+    );
+
+    rejects(
+        "set name to \"Maya\"\nif name is between 1 and 2\nshow \"Wrong\"\nend if",
+        "'between' checks numbers",
+    );
+}
+
+#[test]
 fn immutable_constants_reject_reassignment_and_mutation() {
     assert_eq!(
         run(

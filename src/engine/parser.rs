@@ -1498,6 +1498,93 @@ fn parse_condition<'a>(tokens: &[&'a str], names: &Names) -> Result<Condition<'a
     if tokens.is_empty() {
         return Err("Add a yes/no value or comparison inside the brackets.".into());
     }
+    if let Some(is_index) = tokens.iter().position(|word| *word == "is") {
+        let left_tokens = &tokens[..is_index];
+        let right_tokens = &tokens[is_index + 1..];
+
+        if right_tokens.first() == Some(&"not") && right_tokens.get(1) == Some(&"between") {
+            let bounds = &right_tokens[2..];
+            let Some(and_index) = bounds.iter().position(|word| *word == "and") else {
+                return Err(
+                    "Write 'is not between 50 and 100', with 'and' between both numbers.".into(),
+                );
+            };
+            let lower = &bounds[..and_index];
+            let upper = &bounds[and_index + 1..];
+            if left_tokens.is_empty() || lower.is_empty() || upper.is_empty() {
+                return Err(
+                    "Write 'is not between 50 and 100', with a number on each side of 'and'."
+                        .into(),
+                );
+            }
+            let (value, value_kind) = expression(left_tokens, names)?;
+            let (lower, lower_kind) = expression(lower, names)?;
+            let (upper, upper_kind) = expression(upper, names)?;
+            if value_kind != Kind::Number
+                || lower_kind != Kind::Number
+                || upper_kind != Kind::Number
+            {
+                return Err("'between' checks numbers only.".into());
+            }
+            return Ok(Condition::Between(
+                Box::new(value),
+                Box::new(lower),
+                Box::new(upper),
+                true,
+            ));
+        }
+
+        if right_tokens.first() == Some(&"between") {
+            let bounds = &right_tokens[1..];
+            let Some(and_index) = bounds.iter().position(|word| *word == "and") else {
+                return Err(
+                    "Write 'is between 50 and 100', with 'and' between both numbers.".into(),
+                );
+            };
+            let lower = &bounds[..and_index];
+            let upper = &bounds[and_index + 1..];
+            if left_tokens.is_empty() || lower.is_empty() || upper.is_empty() {
+                return Err(
+                    "Write 'is between 50 and 100', with a number on each side of 'and'.".into(),
+                );
+            }
+            let (value, value_kind) = expression(left_tokens, names)?;
+            let (lower, lower_kind) = expression(lower, names)?;
+            let (upper, upper_kind) = expression(upper, names)?;
+            if value_kind != Kind::Number
+                || lower_kind != Kind::Number
+                || upper_kind != Kind::Number
+            {
+                return Err("'between' checks numbers only.".into());
+            }
+            return Ok(Condition::Between(
+                Box::new(value),
+                Box::new(lower),
+                Box::new(upper),
+                false,
+            ));
+        }
+
+        if right_tokens == ["empty"] {
+            let (value, value_kind) = expression(left_tokens, names)?;
+            if value_kind != Kind::Text {
+                return Err(
+                    "'is empty' works on text. Use text with straight double quotes.".into(),
+                );
+            }
+            return Ok(Condition::Empty(Box::new(value), false));
+        }
+
+        if right_tokens == ["not", "empty"] {
+            let (value, value_kind) = expression(left_tokens, names)?;
+            if value_kind != Kind::Text {
+                return Err(
+                    "'is not empty' works on text. Use text with straight double quotes.".into(),
+                );
+            }
+            return Ok(Condition::Empty(Box::new(value), true));
+        }
+    }
     if tokens.contains(&"and") && tokens.contains(&"or") {
         return Err(
             "Use either 'and' or 'or' in one 'if'. Put the other choice in an 'if' inside it."
@@ -1979,13 +2066,74 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn parse_if_chain(
+        &mut self,
+        _opener: usize,
+        condition: Condition<'a>,
+        names: &mut Names<'a>,
+        depth: usize,
+    ) -> Result<Action<'a>, String> {
+        let mut yes_names = names.clone();
+        let yes = self.block(&mut yes_names, depth + 1)?;
+        let mut no_names = names.clone();
+        let no = if let Some((otherwise_line, words)) = self.lines.peek() {
+            let otherwise_line = *otherwise_line;
+            let words = words.clone();
+            if words.first() == Some(&"otherwise") {
+                self.lines.next();
+                if words.len() >= 2 && words[0] == "otherwise" && words[1] == "if" {
+                    let cond_tokens = &words[2..];
+                    let nested_condition = parse_condition(cond_tokens, names)?;
+                    let nested = self.parse_if_chain(
+                        otherwise_line,
+                        nested_condition,
+                        &mut no_names,
+                        depth + 1,
+                    )?;
+                    Program {
+                        steps: vec![Step {
+                            line: otherwise_line,
+                            action: nested,
+                        }],
+                        tasks: Vec::new(),
+                        procedures: Vec::new(),
+                    }
+                } else if words.as_slice() == ["otherwise"] {
+                    self.block(&mut no_names, depth + 1)?
+                } else {
+                    self.line = otherwise_line;
+                    return Err(
+                        "Write 'otherwise if <check>' for another choice, or 'otherwise' for the final choice."
+                            .into(),
+                    );
+                }
+            } else {
+                Program {
+                    steps: Vec::new(),
+                    tasks: Vec::new(),
+                    procedures: Vec::new(),
+                }
+            }
+        } else {
+            Program {
+                steps: Vec::new(),
+                tasks: Vec::new(),
+                procedures: Vec::new(),
+            }
+        };
+        keep_names_set_on_both_paths(names, &yes_names, &no_names);
+        Ok(Action::If(condition, yes, no))
+    }
+
     fn block(&mut self, names: &mut Names<'a>, depth: usize) -> Result<Program<'a>, String> {
         if depth > 32 {
             return Err("Too many blocks inside each other. Use at most 32 levels.".into());
         }
         let mut steps = Vec::new();
         while let Some((_, tokens)) = self.lines.peek() {
-            if depth > 0 && matches!(tokens.as_slice(), ["otherwise"] | ["end", _]) {
+            if depth > 0
+                && (tokens.first() == Some(&"otherwise") || matches!(tokens.as_slice(), ["end", _]))
+            {
                 break;
             }
             let (line, tokens) = self.lines.next().unwrap();
@@ -2394,22 +2542,9 @@ impl<'a> Parser<'a> {
                 }
                 ["if", cond_tokens @ ..] => {
                     let cond = parse_condition(cond_tokens, names)?;
-                    let mut yes_names = names.clone();
-                    let yes = self.block(&mut yes_names, depth + 1)?;
-                    let mut no_names = names.clone();
-                    let no = if self.lines.peek().is_some_and(|(_, w)| w == &["otherwise"]) {
-                        self.lines.next();
-                        self.block(&mut no_names, depth + 1)?
-                    } else {
-                        Program {
-                            steps: Vec::new(),
-                            tasks: Vec::new(),
-                            procedures: Vec::new(),
-                        }
-                    };
+                    let action = self.parse_if_chain(line, cond, names, depth)?;
                     self.close(line, "if")?;
-                    keep_names_set_on_both_paths(names, &yes_names, &no_names);
-                    Action::If(cond, yes, no)
+                    action
                 }
                 ["try"] => {
                     // Approved on 2026-12-26 (question 11). Both blocks start
@@ -2454,6 +2589,15 @@ impl<'a> Parser<'a> {
                     let body = body_result?;
                     self.close(line, "repeat")?;
                     Action::RepeatWhile(condition, body)
+                }
+                ["repeat", "until", cond_tokens @ ..] => {
+                    let condition = parse_condition(cond_tokens, names)?;
+                    self.loop_depth += 1;
+                    let body_result = self.block(&mut names.clone(), depth + 1);
+                    self.loop_depth -= 1;
+                    let body = body_result?;
+                    self.close(line, "repeat")?;
+                    Action::RepeatUntil(condition, body)
                 }
                 ["repeat", "each", item_name, "from", parts @ ..] => {
                     if names.contains_key(item_name) {

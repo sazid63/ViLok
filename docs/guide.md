@@ -156,3 +156,43 @@ end repeat
 checks a full comparison or yes/no value before each round. `break` and
 `continue` keep their nearest-loop behavior. See
 [the control composition candidate](design/control-composition.md).
+
+As another candidate, `repeat until` runs the body, then checks a full
+comparison or yes/no value:
+
+```text
+set balance to 3
+repeat until balance is 0
+    set balance to balance - 1
+end repeat
+```
+
+An executable candidate for additional choices is `otherwise if`:
+
+```text
+if age is more than 65
+    show "Senior"
+otherwise if age is more than 17
+    show "Adult"
+otherwise
+    show "Child"
+end if
+```
+
+Use one exact `otherwise if` chain and close the whole chain once with
+`end if`. It is implemented for maintainer review and is not approved syntax.
+
+Two more condition candidates are available for review:
+
+```text
+if score is between 50 and 100
+    show "Passed"
+end if
+
+if name is not empty
+    show name
+end if
+```
+
+`between` includes both limits. `is empty` and `is not empty` currently work
+on text.

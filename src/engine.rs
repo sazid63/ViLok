@@ -163,6 +163,13 @@ enum Condition<'a> {
     Check(Comparison<'a>),
     Value(Term<'a>),
     In(Box<Expression<'a>>, &'a str),
+    Between(
+        Box<Expression<'a>>,
+        Box<Expression<'a>>,
+        Box<Expression<'a>>,
+        bool,
+    ),
+    Empty(Box<Expression<'a>>, bool),
     Not(Box<Condition<'a>>),
     All(Vec<Condition<'a>>),
     Any(Vec<Condition<'a>>),
@@ -185,6 +192,7 @@ enum Action<'a> {
     If(Condition<'a>, Program<'a>, Program<'a>),
     Repeat(Expression<'a>, Program<'a>),
     RepeatWhile(Condition<'a>, Program<'a>),
+    RepeatUntil(Condition<'a>, Program<'a>),
     ForEach(&'a str, &'a str, Program<'a>),
     Range(
         &'a str,
@@ -1025,6 +1033,26 @@ impl Condition<'_> {
                     _ => unreachable!("check requires a list or record here"),
                 }
             }
+            Self::Between(value, lower, upper, negated) => {
+                let value = value.evaluate(values, value_limit, list_budget)?;
+                let lower = lower.evaluate(values, value_limit, list_budget)?;
+                let upper = upper.evaluate(values, value_limit, list_budget)?;
+                let (Value::Number(value), Value::Number(lower), Value::Number(upper)) =
+                    (value, lower, upper)
+                else {
+                    unreachable!("check requires numbers here");
+                };
+                let matched = value >= lower && value <= upper;
+                Ok(if *negated { !matched } else { matched })
+            }
+            Self::Empty(value, negated) => {
+                let value = value.evaluate(values, value_limit, list_budget)?;
+                let Value::Text(value) = value else {
+                    unreachable!("check requires text here");
+                };
+                let matched = value.is_empty();
+                Ok(if *negated { !matched } else { matched })
+            }
             Self::Not(condition) => Ok(!condition.evaluate(values, value_limit, list_budget)?),
             Self::All(conditions) => {
                 for condition in conditions {
@@ -1479,6 +1507,20 @@ impl<'a> Run<'a, '_> {
                         BlockFlow::Normal => {}
                         BlockFlow::Continue => continue,
                         BlockFlow::Break => break,
+                    }
+                },
+                Action::RepeatUntil(condition, body) => loop {
+                    match self.block(body)? {
+                        BlockFlow::Normal => {}
+                        BlockFlow::Continue => {}
+                        BlockFlow::Break => break,
+                    }
+                    self.count(*line).map_err(|why| fail(why.into()))?;
+                    let matched = condition
+                        .evaluate(&self.values, self.value_limit, &self.list_budget)
+                        .map_err(fail)?;
+                    if matched {
+                        break;
                     }
                 },
                 Action::ForEach(name, list_name, body) => {
