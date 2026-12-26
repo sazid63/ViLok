@@ -135,7 +135,7 @@ enum Action<'a> {
     If(Condition<'a>, Program<'a>, Program<'a>),
     Repeat(Expression<'a>, Program<'a>),
     ForEach(&'a str, &'a str, Program<'a>),
-    /// Candidate `try` ... `otherwise` ... `end try` block (open question 11).
+    /// `try` ... `otherwise` ... `end try`: skip a failed step and run the other block.
     Try(Program<'a>, Program<'a>),
 }
 
@@ -176,7 +176,7 @@ type Values<'a> = HashMap<&'a str, Value>;
 ///
 /// `skippable` marks an ordinary failure caused by the program's own data,
 /// such as dividing by zero or asking for an item a list does not have. Only
-/// those can be skipped by the candidate `try` block. Everything else, such as
+/// those can be skipped by a `try` block. Everything else, such as
 /// the step limit, output or answer budgets, memory, a closed answer box or a
 /// failed write, stops the run. The safe default is "stops the run": a plain
 /// `String` error becomes a stop through `From<String>`, so a new error that

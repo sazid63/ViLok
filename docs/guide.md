@@ -53,6 +53,20 @@ show groceries
 
 `list of` makes a list of text or numbers, all one kind. Item numbers start at 1. `add` puts an item at the end; `remove` and `replace` use an existing item number. A missing item is an error. A list literal needs an item; lists cannot be nested, compared or copied to another name yet, and `for each` has not been added.
 
+## Skip a failed step
+
+```text
+set people to 0
+try
+    set share to 30 / people
+    show "Each person pays" with share
+otherwise
+    show "Nobody to split with."
+end try
+```
+
+If a step inside `try` fails, such as dividing by zero or asking for a missing item, ViLok skips the rest of the `try` steps and runs the `otherwise` steps. Steps that already ran stay done. `otherwise` is required, so a failure is never silent. Running out of steps or output, or a closed answer box, still stops the program.
+
 ## Change the quiz
 
 Open `examples/quiz.vilok`. Change the question to `What is 6 + 6?`, the expected answer to `12`, and the hint to `The answer is 12.` Save the file. From the repository folder, run `cargo run -- run examples/quiz.vilok`.
@@ -63,4 +77,4 @@ Type `12` to see `Correct!`. Run it again and type `10` to see the hint. Try `ex
 
 Run `vilok check hello.vilok`, then `vilok run hello.vilok`. From source, use `cargo run --` in place of `vilok`.
 
-This preview supports only the commands above. Names use lowercase English letters with `_` only between letters; the named words (`set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`) are reserved. Text fits on one line without double quotes inside it. A program can nest 32 blocks and 32 brackets and run up to one million steps.
+This preview supports only the commands above. Names use lowercase English letters with `_` only between letters; the named words (`set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `try`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`) are reserved. Text fits on one line without double quotes inside it. A program can nest 32 blocks and 32 brackets and run up to one million steps.

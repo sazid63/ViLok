@@ -555,3 +555,19 @@ fn playground_host_budgets_reject_oversized_batches_and_recover() {
     assert!(result.ok);
     assert_eq!(result.output, b"ok\n");
 }
+
+#[test]
+fn try_blocks_are_highlighted_and_indented() {
+    let opener = tokenize_line("try");
+    assert_eq!(opener.len(), 1);
+    assert_eq!(opener[0].kind, "block");
+
+    let closing = tokenize_line("end try");
+    assert_eq!(closing.len(), 1);
+    assert_eq!(closing[0].kind, "block");
+    assert_eq!(closing[0].text, "end try");
+
+    assert!(content::should_indent_after("try"));
+    assert!(content::should_indent_after("    try"));
+    assert!(!content::should_indent_after("set tries to 1"));
+}

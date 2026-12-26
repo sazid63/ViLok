@@ -117,6 +117,13 @@ show moved
 - Why: Moving and deleting have different consequences. Users can work on external drives without giving scripts access to unrelated folders.
 - What was ruled out: Merging moves and deletes into “removing”, silent overwrites and approval through scripted input. [The permission flow](design/permission-language.md) must be tested before file commands are enabled.
 
+### Handling a failure with try
+
+- Date: 2026-12-26
+- Decision: Sajid merged [PR #60](https://github.com/sazid63/ViLok/pull/60) and chose to record its `try` ... `otherwise` ... `end try` block as approved, answering question 11. `otherwise` is required and both blocks need a step. A data failure (dividing by zero, a missing or invalid item number, a result out of range, text that is not a number, a bad repeat count) skips the rest of the `try` steps and runs the `otherwise` steps once. Resource limits (steps, output, answers, joined text, memory, list, record and task limits, and the 64-byte limit on `number from` text), a closed answer box and failed writes always stop the run. A caught failure shows no message of its own. `try` is a reserved word.
+- Why: It gives programs the decided way to opt in to skipping failures, with no silent failures and no way past a host limit.
+- What was ruled out: The `... or skip` suffix, a `try` without `otherwise`, and catching check-time mistakes or resource limits. A name holding the failure reason (such as `problem`) and retrying are not part of this decision.
+
 ### Project license
 
 - Date: 2026-12-26
@@ -130,7 +137,7 @@ show moved
 - Whether to approve the draft list-loop syntax, scope and mutation rules in [bounded-lists.md](design/bounded-lists.md#draft-for-each-source-proposal). The implementation remains a proposal until Sajid decides.
 - The remaining permission details include saved grants, deletion recovery, websites and secrets.
 - How a program describes a window and its buttons. A draft exists and is waiting for Sajid's approval.
-- The remaining list iteration and empty-list choices, question 11 and questions 13–15 in [decisions needed](design/decisions-needed.md) are unresolved.
+- The remaining list iteration and empty-list choices and questions 13–15 in [decisions needed](design/decisions-needed.md) are unresolved.
 - Record construction, field access and mutation syntax are proposed in [bounded-records.md](design/bounded-records.md); the field-first `field of record` wording and fixed-schema rules need approval.
 - Task semantics remain proposals. Open choices, including recursion, input mutability, returns, type checking and host-selected depth/work limits, are tracked in [program structure](design/program-structure.md#experimental-rust-foundation-not-language-behavior). The experimental Rust call-frame API and [static semantic checker](design/static-semantic-checker.md) are not approved language decisions.
 

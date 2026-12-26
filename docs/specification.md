@@ -18,7 +18,7 @@ Exact rules:
 
 ## Statements
 
-There are nine commands.
+There are ten commands.
 
 | Command | Form | What it does |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ There are nine commands.
 | ask | `ask for text as name` or `ask for a number as age` | Asks the person and stores the answer |
 | if | `if age is 18` ... `otherwise` ... `end if` | Runs one of two blocks |
 | repeat | `repeat 3 times` ... `end repeat` | Runs a block a number of times |
+| try | `try` ... `otherwise` ... `end try` | Runs a block, and runs the other block if a step fails |
 | add | `add "orange" to fruits` | Adds an item to the end of a list |
 | remove | `remove item 2 from fruits` | Removes a list item by its number |
 | replace | `replace item 1 of fruits with "pear"` | Replaces a list item |
@@ -39,7 +40,7 @@ EBNF is a compact way to write grammar rules. `{ x }` means "zero or more x", `[
 ```ebnf
 program    = { line } ;
 line       = blank | note | statement ;
-statement  = set | show | ask | if | repeat | add | remove | replace ;
+statement  = set | show | ask | if | repeat | try | add | remove | replace ;
 set        = "set" name "to" expression ;
 show       = "show" expression ;
 ask        = "ask" "for" "text" "as" name
@@ -47,6 +48,7 @@ ask        = "ask" "for" "text" "as" name
 if         = "if" condition NEWLINE block
              [ "otherwise" NEWLINE block ] "end" "if" ;
 repeat     = "repeat" value "times" NEWLINE block "end" "repeat" ;
+try        = "try" NEWLINE block "otherwise" NEWLINE block "end" "try" ;
 length     = "length" "of" name ;
 item       = "item" item_index "of" name ;
 item_index = number | name ;
@@ -89,7 +91,7 @@ A name holds one kind for the whole program: once a number, always a number, tex
 
 A name uses lowercase English letters A to Z, with `_` allowed only between letters: not at the start or end, and never two in a row. `a` is a valid name. Names with capital letters, digits or spaces are refused.
 
-These words are reserved and cannot be names: `set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`, `list`, `length`, `item`, `of`, `add`, `remove`, `replace`, `round`, `places`. (`a` is not reserved; it only has a job inside `ask` lines.)
+These words are reserved and cannot be names: `set`, `to`, `is`, `show`, `ask`, `for`, `text`, `number`, `as`, `if`, `otherwise`, `end`, `repeat`, `times`, `try`, `not`, `more`, `less`, `than`, `at`, `least`, `most`, `and`, `or`, `with`, `note`, `list`, `length`, `item`, `of`, `add`, `remove`, `replace`, `round`, `places`. (`a` is not reserved; it only has a job inside `ask` lines.)
 
 Setting or asking for a name with a different kind from before is an error: "'price' cannot switch between text and numbers. Use a different name."
 
@@ -142,7 +144,7 @@ There is no separate prompt text, so programs `show` a question first.
 
 ## Blocks
 
-`if` closes with `end if` and `repeat` with `end repeat`, each on its own line. `otherwise` belongs to the nearest open `if` and may appear only once in it. Blocks can nest up to 32 levels.
+`if` closes with `end if`, `repeat` with `end repeat` and `try` with `end try`, each on its own line. `otherwise` belongs to the nearest open `if` or `try` and may appear only once in it. Blocks can nest up to 32 levels.
 
 ## When a name can be used
 
@@ -151,6 +153,7 @@ The checker makes sure every name has a value before it's used, on every possibl
 - After `set` or `ask`, the name can be used on later lines.
 - A name first set inside an `if` can be used after `end if` only if both paths set it, to the same kind.
 - A name first set inside `repeat` can't be used after `end repeat`, because the loop might run zero times.
+- The `otherwise` steps of a `try` can use only names set before `try`, because the `try` steps may stop at any line. A name first set inside a `try` can be used after `end try` only if both the `try` steps and the `otherwise` steps set it, to the same kind.
 
 ## Errors
 
@@ -159,7 +162,22 @@ ViLok works in two stages.
 1. **Check.** The whole program is checked before anything runs. The first problem stops it with `Line 4: <what to fix> No steps ran.` `vilok check` does only this stage.
 2. **Run.** If a step fails while running, ViLok stops with `Line 6: <what went wrong> Steps completed: 12.`
 
+A step that fails inside `try` doesn't stop the run when the failure comes from the program's data. See [Handling a failure](#handling-a-failure).
+
 Messages go to the error output and the program exits with code 1. Common slips get a specific hint, such as "Use 'otherwise' in place of 'else'." or "Write 'note' at the start of a note."
+
+## Handling a failure
+
+`try` runs its steps. If one fails with a data failure, the rest of the `try` steps are skipped, the `otherwise` steps run once, and the program carries on after `end try`. Nothing is shown for the caught failure; the `otherwise` steps are the message.
+
+Exact rules:
+
+- `try` stands alone on its line. `otherwise` and `end try` are required. Both blocks need at least one step that isn't a note: "Put the steps to try between 'try' and 'otherwise'." and "Add at least one step after 'otherwise', like 'show "That did not work."', so a failure is never silent."
+- Data failures that `try` catches: dividing by zero, a remainder after dividing by zero, a result too large or too small, an item number that is missing, 0, negative or not whole, `number from` text that isn't a number, a repeat count that is negative or not whole, and `round` past the number range.
+- These always stop the run, inside `try` or not: the step limit, the output, answer and joined-text budgets, running out of memory, a closed answer box, a failed write, list and record size caps, task call depth and task value limits, and the 64-byte limit on `number from` text.
+- A failed step leaves its target unchanged. Steps that finished earlier stay done.
+- A failure in the `otherwise` steps goes to the next `try` outside, or stops the run. A failure inside a task call is caught by a `try` around the call, and the caller's values are kept.
+- `try` blocks nest with every other block and count toward the 32-block limit.
 
 ## Limits
 

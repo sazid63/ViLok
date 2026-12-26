@@ -10,7 +10,7 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
 
 - ViLok is a terminal preview written in Rust. The source and project harness are on GitHub. The approved 0.3 language rules are implemented: lowercase snake_case names and reserved words, `note` lines, signed checked `+`, `-` and `*` with brackets, text joining with `with`, and comparison words with `and`/`or`. The package version in `Cargo.toml` and editor metadata stays 0.2.0 until Sajid approves a release number.
 - Programs store text and exact numbers, do checked `+`, `-`, `*` and `/`, round exact results with `round ... to ... places`, join values with `with`, show results, ask questions, compare with words, combine checks with `and` or `or`, and repeat steps. A line starting with `note` is skipped.
-- The checker examines all paths before a program runs, keeps each name to one kind, and asks for brackets when signs mix. Wrong number answers get another try. The runner stops on overflow, a negative repeat count or closed input.
+- The checker examines all paths before a program runs, keeps each name to one kind, and asks for brackets when signs mix. Wrong number answers get another try. The runner stops on overflow, a negative repeat count or closed input. Inside `try`, overflow and other data failures run the `otherwise` steps instead; closed input still stops the run.
 - See [the current guide](guide.md), [the quiz](../examples/quiz.vilok), [the shopping total](../examples/shopping.vilok) and [the discount example](../examples/discount.vilok). These examples run. The older Claude draft covers more features.
 - The [playground](../playground/README.md) runs the same Rust interpreter as WebAssembly in a worker. Enter answers in **Input lines** before pressing Run. The browser caps output at 256 KiB. Lessons, examples, AI prompt, tokenization, auto-indent, and browser editor and worker logic live in Rust (`src/web/` and `web-ui/`). Generated JavaScript bindings and tiny initialization bootstraps are build output only; no hand-written JavaScript application source is tracked.
 - The [website](../website/README.md) and playground build/test/serve tooling is written in Rust (`cargo run --bin vilok-web -- ...`) with no Node.js requirement. The [installation guide](installation.md) covers Windows and Unix packaging. The [experimental editor extension](../editors/vscode/README.md) includes highlighting and 12 snippets. A merged build does not establish that a release or live site has been published.
@@ -62,10 +62,10 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
   and task drafts into main, so `cargo run -- run` accepts that syntax today.
   Their syntax is still not recorded as approved in [decisions.md](decisions.md),
   and the guide and specification do not describe it.
-- A candidate `try` ... `otherwise` ... `end try` implementation is on
-  `work/try-otherwise-candidate` for open question 11. See
-  [error-handling.md](design/error-handling.md#candidate-implementation-not-approved).
-  It is not in the guide or the specification.
+- `try` ... `otherwise` ... `end try` is approved (question 11, 2026-12-26) and
+  merged from PR #60. A data failure inside `try` runs the `otherwise` steps;
+  resource limits always stop the run. It is in the guide and the
+  specification. See [decisions.md](decisions.md#handling-a-failure-with-try).
 
 - The bounded record foundation from PR #44 is still experimental. PR #52
   connected fixed-schema records to the parser and runner with proposed
@@ -118,5 +118,5 @@ The number range, lowercase name rules, list caps, depth of 32 blocks and 32 bra
 | Numeric operations | Proposal: `remainder of`, `absolute value of`, `smaller/larger of`, `number/text from` | Implemented on draft branch; wording and edge cases need review | Shared Rust decimal core; native/WASM validation passes | [Draft PR #8](https://github.com/guide1212-blip/ViLok/pull/8) |
 | Repeat-count expressions | Proposal: `repeat numeric_expression times` | Implemented on draft branch; extension needs review | Shared Rust engine; native/WASM validation passes | [Draft PR #9](https://github.com/guide1212-blip/ViLok/pull/9) |
 | Bounded tasks and returns | Proposal: typed scalar inputs, `give back`, and `set result to task using inputs` | Source-level draft implemented; semantics and scope need review | Shared Rust engine; native/WASM validation passes | [Draft PR #10](https://github.com/guide1212-blip/ViLok/pull/10) |
-| Structured failures | Proposal: `try`, `otherwise`, `end try` | Candidate source implementation on `work/try-otherwise-candidate`; keywords and the caught-failure list need Sajid | Shared Rust engine; native tests pass, WASM checked by CI | Draft PR from `work/try-otherwise-candidate` |
+| Structured failures | `try`, `otherwise`, `end try` (approved) | Implemented | Shared Rust engine; native and WASM | [sazid63/ViLok#60](https://github.com/sazid63/ViLok/pull/60) |
 | Text operations | Proposal: `length of` text, `contains`, `starts with`, `ends with`, `uppercase of`, `lowercase of` | Not implemented; see [text-operations.md](design/text-operations.md) | Not started | None |

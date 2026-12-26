@@ -1,8 +1,5 @@
-//! Tests for the candidate `try` ... `otherwise` ... `end try` block.
-//!
-//! The syntax is a proposal for open question 11 in
-//! `docs/design/decisions-needed.md`. These tests pin the candidate
-//! behaviour so Sajid can review exactly what it does.
+//! Tests for the `try` ... `otherwise` ... `end try` block, approved on
+//! 2026-12-26 (question 11 in `docs/design/decisions-needed.md`).
 
 use super::*;
 
@@ -244,4 +241,17 @@ fn try_counts_toward_the_block_depth_limit() {
         source.push_str("otherwise\nshow \"x\"\nend try\n");
     }
     rejects(&source, "Too many blocks inside each other.");
+}
+
+#[test]
+fn hints_name_try_for_common_slips() {
+    rejects(
+        "Try\nshow 1\notherwise\nshow 2\nend try",
+        "Commands are lowercase. Write 'try'.",
+    );
+    rejects("tyr", "Did you mean 'try'?");
+    rejects(
+        "show 1\nend",
+        "Write 'end if', 'end repeat', 'end for' or 'end try'.",
+    );
 }
