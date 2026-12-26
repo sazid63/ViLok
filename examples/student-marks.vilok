@@ -1,0 +1,6 @@
+set marks to list of 72, 91, 68, 84
+
+show "Minimum:" with minimum of marks
+show "Maximum:" with maximum of marks
+show "Average:" with average of marks
+show "Ranked:" with sorted marks

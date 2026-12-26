@@ -62,6 +62,11 @@ fn every_example_checks_without_prompting() {
         "record-basics.vilok",
         "try-basics.vilok",
         "range-control.vilok",
+        "student-marks.vilok",
+        "inventory-calculator.vilok",
+        "expense-ledger.vilok",
+        "task-list-calculator.vilok",
+        "list-search.vilok",
         "text-tidy.vilok",
     ] {
         let output = check(name);
@@ -178,6 +183,58 @@ fn packing_counts_no_answers_and_handles_unexpected_text() {
     assert!(stdout.contains("Packed."));
     assert!(stdout.contains("Items to pack:"));
     assert_eq!(last_line(&stdout), Some("1"));
+}
+
+#[test]
+fn data_processing_examples_run() {
+    let student = run("student-marks.vilok", b"");
+    assert_success(&student);
+    assert_eq!(
+        text(&student.stdout).lines().collect::<Vec<_>>(),
+        vec![
+            "Minimum: 68",
+            "Maximum: 91",
+            "Average: 78.75",
+            "Ranked: 68, 72, 84, 91",
+        ]
+    );
+
+    let inventory = run("inventory-calculator.vilok", b"");
+    assert_success(&inventory);
+    assert_eq!(
+        text(&inventory.stdout).lines().collect::<Vec<_>>(),
+        vec![
+            "Pencil stock value: 30",
+            "Notebook stock value: 28",
+            "Inventory total: 58",
+        ]
+    );
+
+    let expense = run("expense-ledger.vilok", b"");
+    assert_success(&expense);
+    assert_eq!(
+        text(&expense.stdout).lines().collect::<Vec<_>>(),
+        vec![
+            "Expense count: 4",
+            "Total: 90.25",
+            "Average: 22.5625",
+            "Largest: 42",
+        ]
+    );
+
+    let task = run("task-list-calculator.vilok", b"");
+    assert_success(&task);
+    assert_eq!(
+        text(&task.stdout).lines().collect::<Vec<_>>(),
+        vec!["Average: 20"]
+    );
+
+    let search = run("list-search.vilok", b"");
+    assert_success(&search);
+    assert_eq!(
+        text(&search.stdout).lines().collect::<Vec<_>>(),
+        vec!["First matching position: 2", "Matches: 2"]
+    );
 }
 
 #[test]

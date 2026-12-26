@@ -5,7 +5,8 @@ const CMD_WORDS: &[&str] = &["set", "show", "ask", "add", "remove", "replace"];
 const OP_WORDS: &[&str] = &[
     "to", "from", "is", "in", "not", "more", "less", "than", "at", "least", "most", "and", "or",
     "with", "down", "by", "break", "continue", "contains", "starts", "ends", "joined", "every",
-    "through", "spaces",
+    "through", "spaces", "copy", "reverse", "combine", "sorted", "unique", "items", "position",
+    "count", "sum", "minimum", "maximum", "average",
 ];
 const KW_WORDS: &[&str] = &[
     "for",

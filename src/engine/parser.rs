@@ -669,6 +669,168 @@ fn parse_part<'a>(
         && parts.get(*pos + 1..=*pos + 2) == Some(&["case", "of"])
     {
         Err(format!("Write '{token}case' as one word."))
+    } else if token == "copy" && parts.get(*pos + 1) == Some(&"of") {
+        *pos += 2;
+        let Some(&name) = parts.get(*pos) else {
+            return Err("Add a list after 'copy of', like 'copy of scores'.".into());
+        };
+        let kind = list_kind(name, names)?;
+        *pos += 1;
+        Ok((Expression::ListCopy(name), Kind::List(kind)))
+    } else if token == "reverse"
+        && parts
+            .get(*pos + 1)
+            .is_some_and(|word| !matches!(*word, "+" | "-" | "*" | "/" | "with"))
+    {
+        *pos += 1;
+        let Some(&name) = parts.get(*pos) else {
+            return Err("Add a list after 'reverse', like 'reverse scores'.".into());
+        };
+        let kind = list_kind(name, names)?;
+        *pos += 1;
+        Ok((Expression::ListReverse(name), Kind::List(kind)))
+    } else if token == "combine"
+        && parts.get(*pos + 1).is_some()
+        && parts.get(*pos + 2) == Some(&"with")
+    {
+        *pos += 1;
+        let Some(&left) = parts.get(*pos) else {
+            return Err("Write 'combine first with second'.".into());
+        };
+        let left_kind = list_kind(left, names)?;
+        *pos += 1;
+        if parts.get(*pos) != Some(&"with") {
+            return Err("Write 'combine first with second'.".into());
+        }
+        *pos += 1;
+        let Some(&right) = parts.get(*pos) else {
+            return Err(
+                "Add the second list after 'with', like 'combine first with second'.".into(),
+            );
+        };
+        let right_kind = list_kind(right, names)?;
+        if source_kind_for_element(left_kind) != source_kind_for_element(right_kind) {
+            return Err("Combine two lists only when they hold the same kind of value.".into());
+        }
+        *pos += 1;
+        Ok((Expression::ListCombine(left, right), Kind::List(left_kind)))
+    } else if token == "sorted"
+        && parts
+            .get(*pos + 1)
+            .is_some_and(|word| !matches!(*word, "+" | "-" | "*" | "/" | "with"))
+    {
+        *pos += 1;
+        let Some(&name) = parts.get(*pos) else {
+            return Err("Add a list after 'sorted', like 'sorted scores'.".into());
+        };
+        let kind = list_kind(name, names)?;
+        if matches!(kind, ElementKind::Boolean) {
+            return Err("Only text or numeric lists can be sorted.".into());
+        }
+        *pos += 1;
+        Ok((Expression::ListSort(name), Kind::List(kind)))
+    } else if token == "unique"
+        && parts
+            .get(*pos + 1)
+            .is_some_and(|word| !matches!(*word, "+" | "-" | "*" | "/" | "with"))
+    {
+        *pos += 1;
+        let Some(&name) = parts.get(*pos) else {
+            return Err("Add a list after 'unique', like 'unique scores'.".into());
+        };
+        let kind = list_kind(name, names)?;
+        *pos += 1;
+        Ok((Expression::ListUnique(name), Kind::List(kind)))
+    } else if token == "items" && parts.get(*pos + 2) == Some(&"through") {
+        *pos += 1;
+        let Some(&start_word) = parts.get(*pos) else {
+            return Err("Write 'items 2 through 4 of scores'.".into());
+        };
+        let (start, start_kind) = term(start_word, names)?;
+        if start_kind != Kind::Number {
+            return Err("The first item position must be a positive whole number.".into());
+        }
+        *pos += 1;
+        if parts.get(*pos) != Some(&"through") {
+            return Err("Use 'through', like 'items 2 through 4 of scores'.".into());
+        }
+        *pos += 1;
+        let Some(&end_word) = parts.get(*pos) else {
+            return Err("Add the last item position after 'through'.".into());
+        };
+        let (end, end_kind) = term(end_word, names)?;
+        if end_kind != Kind::Number {
+            return Err("The last item position must be a positive whole number.".into());
+        }
+        *pos += 1;
+        if parts.get(*pos) != Some(&"of") {
+            return Err("Write 'items 2 through 4 of scores'.".into());
+        }
+        *pos += 1;
+        let Some(&name) = parts.get(*pos) else {
+            return Err("Add the list name after 'of'.".into());
+        };
+        let kind = list_kind(name, names)?;
+        *pos += 1;
+        Ok((Expression::ListRange(name, start, end), Kind::List(kind)))
+    } else if token == "position" && parts.get(*pos + 1) == Some(&"of") {
+        *pos += 2;
+        let (value, value_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if parts.get(*pos) != Some(&"in") {
+            return Err(
+                "Write 'position of value in list', like 'position of 20 in scores'.".into(),
+            );
+        }
+        *pos += 1;
+        let Some(&name) = parts.get(*pos) else {
+            return Err("Add the list name after 'in'.".into());
+        };
+        let kind = list_kind(name, names)?;
+        if source_kind_for_element(kind) != value_kind {
+            return Err("The search value must match the list kind.".into());
+        }
+        *pos += 1;
+        Ok((
+            Expression::ListPosition(Box::new(value), name),
+            Kind::Number,
+        ))
+    } else if token == "count" && parts.get(*pos + 2) == Some(&"in") {
+        *pos += 1;
+        let (value, value_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if parts.get(*pos) != Some(&"in") {
+            return Err("Write 'count value in list', like 'count 20 in scores'.".into());
+        }
+        *pos += 1;
+        let Some(&name) = parts.get(*pos) else {
+            return Err("Add the list name after 'in'.".into());
+        };
+        let kind = list_kind(name, names)?;
+        if source_kind_for_element(kind) != value_kind {
+            return Err("The counted value must match the list kind.".into());
+        }
+        *pos += 1;
+        Ok((Expression::ListCount(Box::new(value), name), Kind::Number))
+    } else if matches!(token, "sum" | "minimum" | "maximum" | "average")
+        && parts.get(*pos + 1) == Some(&"of")
+    {
+        let operation = token;
+        *pos += 2;
+        let Some(&name) = parts.get(*pos) else {
+            return Err(format!("Add a numeric list after '{operation} of'."));
+        };
+        let kind = list_kind(name, names)?;
+        if !matches!(kind, ElementKind::Number | ElementKind::Decimal) {
+            return Err(format!("'{operation} of' works only on numeric lists."));
+        }
+        *pos += 1;
+        let expression = match operation {
+            "sum" => Expression::ListSum(name),
+            "minimum" => Expression::ListMinimum(name),
+            "maximum" => Expression::ListMaximum(name),
+            "average" => Expression::ListAverage(name),
+            _ => unreachable!("operation was checked"),
+        };
+        Ok((expression, Kind::Number))
     } else if token == "item" && parts.get(*pos + 2) == Some(&"of") {
         let Some([_, index, "of", name]) = parts.get(*pos..=*pos + 3) else {
             return Err("Write 'item 1 of basket' to read an item from a list.".into());
@@ -1545,6 +1707,18 @@ fn is_unquoted_phrase(parts: &[&str], names: &Names) -> bool {
                     | "split"
                     | "letter"
                     | "letters"
+                    | "copy"
+                    | "reverse"
+                    | "combine"
+                    | "sorted"
+                    | "unique"
+                    | "items"
+                    | "position"
+                    | "count"
+                    | "sum"
+                    | "minimum"
+                    | "maximum"
+                    | "average"
             )
         )
         && parts.iter().all(|word| {
@@ -1945,7 +2119,17 @@ impl<'a> Parser<'a> {
                     }
                     let (value, kind) = expression(parts, names)?;
                     if matches!(kind, Kind::List(_))
-                        && !matches!(value, Expression::List(_) | Expression::Split(..))
+                        && !matches!(
+                            value,
+                            Expression::List(_)
+                                | Expression::Split(..)
+                                | Expression::ListCopy(_)
+                                | Expression::ListReverse(_)
+                                | Expression::ListCombine(_, _)
+                                | Expression::ListSort(_)
+                                | Expression::ListUnique(_)
+                                | Expression::ListRange(_, _, _)
+                        )
                     {
                         return Err(
                             "Make a new list with 'list of'. A list name cannot be copied yet."
@@ -2452,9 +2636,16 @@ fn task_header<'a>(
     let mut result = Vec::new();
     let mut seen = HashSet::new();
     for parameter in parameters.split(|word| *word == ",") {
-        if parameter.len() != 3 || parameter[1] != "as" {
+        if parameter.len() != 3
+            && !(parameter.len() == 5 && parameter[1..4] == ["as", "list", "of"])
+        {
             return Err(invalid(
-                "Write each input as 'name as text', 'name as number' or 'name as boolean'.",
+                "Write each input as 'name as text', 'name as number', 'name as boolean' or 'name as list of text/number/boolean'.",
+            ));
+        }
+        if parameter.len() == 3 && parameter[1] != "as" {
+            return Err(invalid(
+                "Write each input as 'name as text', 'name as number', 'name as boolean' or 'name as list of text/number/boolean'.",
             ));
         }
         let name = parameter[0];
@@ -2466,14 +2657,27 @@ fn task_header<'a>(
         if !seen.insert(name) {
             return Err(invalid("Each task input needs a different name."));
         }
-        let kind = match parameter[2] {
-            "text" => Kind::Text,
-            "number" => Kind::Number,
-            "boolean" => Kind::Boolean,
-            _ => {
-                return Err(invalid(
-                    "Choose 'text', 'number' or 'boolean' for each task input.",
-                ));
+        let kind = if parameter.len() == 3 {
+            match parameter[2] {
+                "text" => Kind::Text,
+                "number" => Kind::Number,
+                "boolean" => Kind::Boolean,
+                _ => {
+                    return Err(invalid(
+                        "Choose 'text', 'number', 'boolean' or 'list of text/number/boolean' for each task input.",
+                    ));
+                }
+            }
+        } else {
+            match parameter[4] {
+                "text" => Kind::List(ElementKind::Text),
+                "number" => Kind::List(ElementKind::Decimal),
+                "boolean" => Kind::List(ElementKind::Boolean),
+                _ => {
+                    return Err(invalid(
+                        "Choose 'text', 'number' or 'boolean' after 'list of' in a task input.",
+                    ));
+                }
             }
         };
         if result.len() == MAX_TASK_PARAMETERS {
@@ -2526,10 +2730,20 @@ fn task_definition<'a>(
     parser.line = *return_line;
     let (return_value, return_kind) =
         expression(&return_tokens[2..], &names).map_err(|why| (parser.line, why))?;
-    if !matches!(return_kind, Kind::Text | Kind::Number | Kind::Boolean) {
+    if !matches!(
+        return_kind,
+        Kind::Text
+            | Kind::Number
+            | Kind::Boolean
+            | Kind::List(ElementKind::Text)
+            | Kind::List(ElementKind::Number)
+            | Kind::List(ElementKind::Decimal)
+            | Kind::List(ElementKind::Boolean)
+    ) {
         return Err((
             parser.line,
-            "Tasks can return text, numbers or yes/no values for now.".into(),
+            "Tasks can return text, numbers, yes/no values or bounded lists of one scalar kind."
+                .into(),
         ));
     }
     Ok(TaskDefinition {
