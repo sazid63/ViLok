@@ -18,6 +18,9 @@ end if
 if a is not 0
     show "not zero"
 end if
+if a is -3
+    show "plain is comparison"
+end if
 repeat 2 times
     set a to a - 1
 end repeat
