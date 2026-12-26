@@ -90,6 +90,11 @@ const RESERVED: &[&str] = &[
     "down",
     "by",
     "each",
+    "contains",
+    "starts",
+    "ends",
+    "uppercase",
+    "lowercase",
 ];
 
 fn is_valid_name(name: &str) -> bool {
@@ -371,6 +376,16 @@ fn kind_name(kind: Kind) -> &'static str {
     }
 }
 
+fn kind_name_with_article(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Text => "text",
+        Kind::Number => "a number",
+        Kind::Boolean => "a yes/no value",
+        Kind::List(_) => "a list",
+        Kind::Record => "a record",
+    }
+}
+
 fn parse_sign(word: &str) -> Result<Option<Sign>, String> {
     match word {
         "+" => Ok(Some(Sign::Add)),
@@ -536,12 +551,64 @@ fn parse_part<'a>(
             },
         ))
     } else if token == "length" && parts.get(*pos + 1) == Some(&"of") {
-        let Some([_, "of", name]) = parts.get(*pos..=*pos + 2) else {
-            return Err("Write 'length of basket' to count a list's items.".into());
-        };
-        list_kind(name, names)?;
-        *pos += 3;
-        Ok((Expression::ListLength(name), Kind::Number))
+        if let Some(&name) = parts.get(*pos + 2)
+            && matches!(names.get(name), Some(Kind::List(_)))
+        {
+            *pos += 3;
+            return Ok((Expression::ListLength(name), Kind::Number));
+        }
+        *pos += 2;
+        if *pos == parts.len() {
+            return Err(
+                "Write 'length of name' to count the letters in text or the items in a list."
+                    .into(),
+            );
+        }
+        let start = *pos;
+        let (value, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Text {
+            let shown = if *pos == start + 1 {
+                parts[start].to_string()
+            } else {
+                "This value".to_string()
+            };
+            return Err(format!(
+                "'length of' works on text or a list. {shown} is {}.",
+                kind_name_with_article(kind)
+            ));
+        }
+        Ok((Expression::TextLength(Box::new(value)), Kind::Number))
+    } else if matches!(token, "uppercase" | "lowercase") {
+        if parts.get(*pos + 1) != Some(&"of") {
+            return Err(format!(
+                "Write '{token} of name', like '{token} of \"Sam\"'."
+            ));
+        }
+        let upper = token == "uppercase";
+        *pos += 2;
+        if *pos == parts.len() {
+            return Err(format!(
+                "Add text after '{token} of', like '{token} of \"Sam\"'."
+            ));
+        }
+        let (value, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Text {
+            return Err(format!(
+                "'{token} of' works on text. Use 'text from' to turn a number into text first."
+            ));
+        }
+        Ok((
+            if upper {
+                Expression::Uppercase(Box::new(value))
+            } else {
+                Expression::Lowercase(Box::new(value))
+            },
+            Kind::Text,
+        ))
+    } else if matches!(token, "upper" | "lower")
+        && parts.get(*pos + 1..=*pos + 2) == Some(&["case", "of"])
+    {
+        Err(format!("Write '{token}case' as one word."))
     } else if token == "item" && parts.get(*pos + 2) == Some(&"of") {
         let Some([_, index, "of", name]) = parts.get(*pos..=*pos + 3) else {
             return Err("Write 'item 1 of basket' to read an item from a list.".into());
@@ -913,6 +980,7 @@ fn boolean_operators(tokens: &[&str]) -> Result<(bool, bool, bool), String> {
             "and" if depth == 0 => has_and = true,
             "or" if depth == 0 => has_or = true,
             "not" if depth == 0 => has_comparison = true,
+            "contains" | "starts" | "ends" if depth == 0 => has_comparison = true,
             _ => {}
         }
     }
@@ -967,16 +1035,55 @@ fn parse_comparison<'a>(tokens: &[&'a str], names: &Names) -> Result<Comparison<
                 };
                 operator = Some((index, width, op));
             }
+            "contains" | "starts" | "ends" if depth == 0 => {
+                if operator.is_some() {
+                    return Err(
+                        "Compare two values in one check. Join checks with 'and' or 'or'.".into(),
+                    );
+                }
+                let op = match *token {
+                    "contains" => ComparisonOp::Contains,
+                    "starts" if tokens.get(index + 1) == Some(&"with") => ComparisonOp::StartsWith,
+                    "ends" if tokens.get(index + 1) == Some(&"with") => ComparisonOp::EndsWith,
+                    word => {
+                        return Err(format!(
+                            "Write '{word} with', like 'if name {word} with \"A\"'."
+                        ));
+                    }
+                };
+                let width = if op == ComparisonOp::Contains { 1 } else { 2 };
+                operator = Some((index, width, op));
+            }
             _ => {}
         }
     }
     let Some((index, width, op)) = operator else {
+        if tokens
+            .iter()
+            .any(|word| matches!(*word, "begins" | "begin"))
+        {
+            return Err("Write 'starts with', like 'if name starts with \"A\"'.".into());
+        }
+        if tokens
+            .iter()
+            .any(|word| matches!(*word, "has" | "includes" | "contain"))
+        {
+            return Err("Write 'contains', like 'if name contains \"a\"'.".into());
+        }
         return Err("Try 'if age is 18' or 'if age is at least 18'.".into());
     };
     let left_tokens = &tokens[..index];
     let right_tokens = &tokens[index + width..];
     if left_tokens.is_empty() {
         return Err("Add a value before 'is', like 'if age is 18'.".into());
+    }
+    if left_tokens.is_empty()
+        && matches!(
+            op,
+            ComparisonOp::Contains | ComparisonOp::StartsWith | ComparisonOp::EndsWith
+        )
+    {
+        return Err("Add the text to check before the word, like 'if name contains \"a\"'.".into());
     }
     if right_tokens.is_empty() {
         return Err(match op {
@@ -992,10 +1099,48 @@ fn parse_comparison<'a>(tokens: &[&'a str], names: &Names) -> Result<Comparison<
             ComparisonOp::AtMost => {
                 "Add a value after 'is at most', like 'if age is at most 18'.".into()
             }
+            ComparisonOp::Contains => {
+                "Add the text to look for, like 'if name contains \"a\"'.".into()
+            }
+            ComparisonOp::StartsWith => {
+                "Add the text to look for, like 'if name starts with \"A\"'.".into()
+            }
+            ComparisonOp::EndsWith => {
+                "Add the text to look for, like 'if photo ends with \".jpg\"'.".into()
+            }
         });
     }
     let (left, left_kind) = expression(left_tokens, names)?;
     let (right, right_kind) = expression(right_tokens, names)?;
+    if matches!(
+        op,
+        ComparisonOp::Contains | ComparisonOp::StartsWith | ComparisonOp::EndsWith
+    ) {
+        let word = match op {
+            ComparisonOp::Contains => "contains",
+            ComparisonOp::StartsWith => "starts with",
+            _ => "ends with",
+        };
+        for (side, kind) in [(left_tokens, left_kind), (right_tokens, right_kind)] {
+            if kind != Kind::Text {
+                return Err(match side {
+                    [name] if names.get(name).is_some() => format!(
+                        "'{word}' works on text. '{name}' is {}; use 'text from {name}' first.",
+                        kind_name_with_article(kind)
+                    ),
+                    _ => format!(
+                        "'{word}' works on text. This value is {}.",
+                        kind_name_with_article(kind)
+                    ),
+                });
+            }
+        }
+        return Ok(Comparison {
+            left: Box::new(left),
+            op,
+            right: Box::new(right),
+        });
+    }
     if left_kind != right_kind {
         return Err(format!(
             "This check compares {} with {}. Compare values of the same kind.",
@@ -1149,6 +1294,18 @@ fn parse_condition<'a>(tokens: &[&'a str], names: &Names) -> Result<Condition<'a
         }
         return Err("Write the whole check on both sides, like 'age is 13 or age is 14'.".into());
     }
+    if tokens
+        .iter()
+        .any(|word| matches!(*word, "begins" | "begin"))
+    {
+        return Err("Write 'starts with', like 'if name starts with \"A\"'.".into());
+    }
+    if tokens
+        .iter()
+        .any(|word| matches!(*word, "has" | "includes" | "contain"))
+    {
+        return Err("Write 'contains', like 'if name contains \"a\"'.".into());
+    }
     Err("Use a yes/no value or a comparison, like 'if age is 18'.".into())
 }
 
@@ -1234,6 +1391,8 @@ fn is_unquoted_phrase(parts: &[&str], names: &Names) -> bool {
                     | "larger"
                     | "number"
                     | "text"
+                    | "uppercase"
+                    | "lowercase"
             )
         )
         && parts.iter().all(|word| {

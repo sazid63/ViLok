@@ -1,0 +1,50 @@
+note Sorts a list of file names by kind, without touching any real files.
+set files to list of "Beach.JPG", "notes.txt", "cat.png", "Budget.TXT", "song.mp3"
+set summary to record
+    pictures: 0
+    documents: 0
+    other: 0
+end record
+for each file in files
+    set kind to kind_of using file
+    show file with "is" with kind
+    if kind is "a picture"
+        set pictures of summary to pictures of summary + 1
+    otherwise
+        if kind is "a document"
+            set documents of summary to documents of summary + 1
+        otherwise
+            set other of summary to other of summary + 1
+        end if
+    end if
+end for
+show "Pictures:" with pictures of summary
+show "Documents:" with documents of summary
+show "Other:" with other of summary
+ask for text as search
+set matches to 0
+for each file in files
+    if lowercase of file contains lowercase of search
+        set matches to matches + 1
+    end if
+end for
+show matches with "names contain" with search
+ask for a number as pick
+try
+    set chosen to item pick of files
+    show "File" with pick with "has" with length of chosen with "letters."
+    show "Shouted:" with uppercase of chosen
+otherwise
+    show "There is no file number" with pick
+end try
+task kind_of using name as text
+    set lower to lowercase of name
+    set kind to "something else"
+    if lower ends with ".jpg" or lower ends with ".png"
+        set kind to "a picture"
+    end if
+    if lower ends with ".txt"
+        set kind to "a document"
+    end if
+    give back kind
+end task

@@ -62,6 +62,7 @@ fn every_example_checks_without_prompting() {
         "record-basics.vilok",
         "try-basics.vilok",
         "range-control.vilok",
+        "text-tidy.vilok",
     ] {
         let output = check(name);
         assert_success(&output);
@@ -225,4 +226,23 @@ fn candidate_try_example_skips_failed_steps() {
     );
     assert!(skipped.contains("There is no drink number 7"), "{skipped}");
     assert_eq!(last_line(&skipped), Some("Done."));
+}
+
+#[test]
+fn text_tidy_example_sorts_searches_and_skips_a_missing_file() {
+    let found = run("text-tidy.vilok", b"cat\n3\n");
+    assert_success(&found);
+    let found = text(&found.stdout);
+    assert!(found.contains("Beach.JPG is a picture"), "{found}");
+    assert!(found.contains("Budget.TXT is a document"), "{found}");
+    assert!(found.contains("Pictures: 2"), "{found}");
+    assert!(found.contains("1 names contain cat"), "{found}");
+    assert!(found.contains("File 3 has 7 letters."), "{found}");
+    assert!(found.contains("Shouted: CAT.PNG"), "{found}");
+
+    let missing = run("text-tidy.vilok", b"TXT\n9\n");
+    assert_success(&missing);
+    let missing = text(&missing.stdout);
+    assert!(missing.contains("2 names contain TXT"), "{missing}");
+    assert_eq!(last_line(&missing), Some("pick: There is no file number 9"));
 }

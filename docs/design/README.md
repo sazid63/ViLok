@@ -23,8 +23,9 @@ Everything in this folder is a **proposal** waiting for Sajid, except what [deci
 | [Structured failure](structured-failure.md) | Failure classes, `try`/`otherwise` semantics and the engine-integration path |
 | [Permission language](permission-language.md) | `allow` lines, approval screens, risky steps |
 | [Read-only capability proof](read-only-capability-proof.md) | Strengthened policy, threat matrix, native Windows evidence, comparison and go/no-go criteria |
-| [Text operations](text-operations.md) | `length of`, `contains`, `starts with`, `ends with`, `uppercase of`, `lowercase of` |
+| [Text operations](text-operations.md) | Approved text operations plus proposed trim, replace, split, join and substring forms |
 | [Control and membership](control-and-membership.md) | Proposed numeric ranges, `break`, `continue` and collection membership checks |
+| [Next language package](next-language-package.md) | Constants, ranges, lists of records, `repeat while`, optional values and modules |
 | [Desktop apps](desktop-apps.md) | Windows, boxes, buttons, `when` |
 | [AI generation rules](ai-generation-rules.md) | Rules, common mistakes and evaluation tasks for AI-written ViLok |
 | [Roadmap](language-roadmap.md) | Feature scores and build order |

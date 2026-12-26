@@ -424,8 +424,8 @@ fn site_and_playground_build_and_verify_in_fresh_directories() {
     assert!(built.total_bytes > 0);
     let checked = verify::verify_site(&dist).unwrap();
     assert_eq!(checked.required_artifacts, 28);
-    assert_eq!(checked.search_entries, 30);
-    assert_eq!(checked.query_links, 23);
+    assert_eq!(checked.search_entries, 32);
+    assert_eq!(checked.query_links, 25);
     assert!(checked.checked_links > 600);
 
     let home = fs::read_to_string(dist.join("index.html")).unwrap();
@@ -570,4 +570,33 @@ fn try_blocks_are_highlighted_and_indented() {
     assert!(content::should_indent_after("try"));
     assert!(content::should_indent_after("    try"));
     assert!(!content::should_indent_after("set tries to 1"));
+}
+
+#[test]
+fn text_operations_are_highlighted() {
+    let check = tokenize_line("if lowercase of photo ends with \".jpg\"");
+    assert!(
+        check
+            .iter()
+            .any(|t| t.kind == "kw" && t.text == "lowercase")
+    );
+    assert!(check.iter().any(|t| t.kind == "op" && t.text == "ends"));
+    assert!(check.iter().any(|t| t.kind == "op" && t.text == "with"));
+    let contains = tokenize_line("if name contains \"a\" or name starts with \"B\"");
+    assert!(
+        contains
+            .iter()
+            .any(|t| t.kind == "op" && t.text == "contains")
+    );
+    assert!(
+        contains
+            .iter()
+            .any(|t| t.kind == "op" && t.text == "starts")
+    );
+    let shout = tokenize_line("show uppercase of name");
+    assert!(
+        shout
+            .iter()
+            .any(|t| t.kind == "kw" && t.text == "uppercase")
+    );
 }
