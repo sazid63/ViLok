@@ -1,0 +1,36 @@
+note This entire line is a note: if set + - * "quoted" 🎉
+set a to -3
+set item_price to 25
+set tax to 2
+set total to item_price + (item_price * tax)
+set remaining to total - 5
+show "if repeat end if and or with + - * note"
+show "" with item_price
+show "नमस्ते café 🌍" with total
+ask for a number as age
+if age is at least 13 and age is at most 19
+    show "teen" with age
+otherwise
+    if age is more than 19 or age is less than 13
+        show "outside range"
+    end if
+end if
+if a is not 0
+    show "not zero"
+end if
+repeat 2 times
+    set a to a - 1
+end repeat
+try
+    show a
+otherwise
+    show "failed"
+end try
+
+note The following lines illustrate INVALID or unapproved syntax. Keep them as notes:
+note set Price to 5
+note set not_valid_ to 5
+note if age > 10
+note set total to 1 + 2 * 3
+note move file to "Documents"
+note repeat each item from 1 to 5
