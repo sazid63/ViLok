@@ -1651,11 +1651,6 @@ fn parse_comparison<'a>(tokens: &[&'a str], names: &Names) -> Result<Comparison<
     if matches!(left_kind, Kind::List(_)) {
         return Err("Compare numbers, text or yes/no values. Lists cannot be compared yet.".into());
     }
-    if matches!(left_kind, Kind::Record) {
-        return Err(
-            "Compare numbers, text or yes/no values. Records cannot be compared yet.".into(),
-        );
-    }
     if matches!(
         op,
         ComparisonOp::MoreThan

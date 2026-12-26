@@ -64,6 +64,16 @@ impl PartialEq for Value {
             (Self::Number(left), Self::Number(right)) => left == right,
             (Self::Text(left), Self::Text(right)) => left == right,
             (Self::Boolean(left), Self::Boolean(right)) => left == right,
+            (Self::Record(left), Self::Record(right)) => {
+                let left = left.borrow();
+                let right = right.borrow();
+                if left.len() != right.len() {
+                    return false;
+                }
+                left.iter().zip(right.iter()).all(|(left, right)| {
+                    left.name() == right.name() && left.value() == right.value()
+                })
+            }
             _ => false,
         }
     }

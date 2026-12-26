@@ -1634,6 +1634,17 @@ fn candidate_between_and_empty_conditions_are_inclusive() {
 }
 
 #[test]
+fn candidate_record_equality_is_structural() {
+    assert_eq!(
+        run(
+            "set first to record\nname: \"Maya\"\nquantity: 3\nend record\nset second to record\nname: \"Maya\"\nquantity: 3\nend record\nif first is second\nshow \"Equal\"\notherwise\nshow \"Different\"\nend if",
+            "",
+        ),
+        "Equal\n",
+    );
+}
+
+#[test]
 fn candidate_list_insert_clear_and_membership_work() {
     assert_eq!(
         run(
