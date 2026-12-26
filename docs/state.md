@@ -64,8 +64,8 @@ Use the [ViLok board](https://github.com/users/sazid63/projects/2/views/1) and l
   and the guide and specification do not describe it.
 - Text operations are approved for a first slice (2026-12-26): `length of` text,
   `contains`, `starts with`, `ends with`, `uppercase of` and `lowercase of`.
-  They are in the guide and the specification. Trimming, replacing, splitting,
-  joining and substrings are proposals in
+  A second slice adds `trimmed`, `replace every`, `split ... at`, `joined by`
+  and the `letter` forms. Both are in the guide and the specification; see
   [text-operations.md](design/text-operations.md).
 - `try` ... `otherwise` ... `end try` is approved (question 11, 2026-12-26) and
   merged from PR #60. A data failure inside `try` runs the `otherwise` steps;
@@ -125,4 +125,4 @@ The number range, lowercase name rules, list caps, depth of 32 blocks and 32 bra
 | Bounded tasks and returns | Proposal: typed scalar inputs, `give back`, and `set result to task using inputs` | Source-level draft implemented; semantics and scope need review | Shared Rust engine; native/WASM validation passes | [Draft PR #10](https://github.com/guide1212-blip/ViLok/pull/10) |
 | Structured failures | `try`, `otherwise`, `end try` (approved) | Implemented | Shared Rust engine; native and WASM | [sazid63/ViLok#60](https://github.com/sazid63/ViLok/pull/60) |
 | Text operations, first slice | `length of` text, `contains`, `starts with`, `ends with`, `uppercase of`, `lowercase of` (approved) | Implemented | Shared Rust engine; native and WASM | Draft PR from `work/text-operations` |
-| Text operations, second slice | Proposal: `trimmed`, `replace every ... with ... in`, `split ... at`, `joined by`, `letters N through M of` | Not implemented; waiting on Sajid | Not started | See [text-operations.md](design/text-operations.md#second-slice-proposal-for-sajid) |
+| Text operations, second slice | `trimmed`, `replace every ... with ... in`, `split ... at`, `joined by`, `letter N of`, `letters N through M of` (approved) | Implemented | Shared Rust engine; native and WASM | Draft PR from `work/text-operations-2`, stacked on the first slice |

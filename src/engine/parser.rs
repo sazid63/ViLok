@@ -87,6 +87,14 @@ const RESERVED: &[&str] = &[
     "ends",
     "uppercase",
     "lowercase",
+    "trimmed",
+    "every",
+    "split",
+    "spaces",
+    "joined",
+    "letter",
+    "letters",
+    "through",
 ];
 
 fn is_valid_name(name: &str) -> bool {
@@ -597,6 +605,58 @@ fn parse_part<'a>(
             },
             Kind::Text,
         ))
+    } else if token == "trimmed" {
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err("Add text after 'trimmed', like 'trimmed answer'.".into());
+        }
+        let (value, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Text {
+            return Err(
+                "'trimmed' works on text. Use 'text from' to turn a number into text first.".into(),
+            );
+        }
+        Ok((Expression::Trimmed(Box::new(value)), Kind::Text))
+    } else if token == "split" {
+        *pos += 1;
+        if *pos == parts.len() {
+            return Err("Write 'split row at \",\"' or 'split sentence at spaces'.".into());
+        }
+        let (value, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Text {
+            return Err(
+                "'split' works on text. Use 'text from' to turn a number into text first.".into(),
+            );
+        }
+        if parts.get(*pos) != Some(&"at") {
+            return Err("Add 'at' and where to split, like 'split row at \",\"'.".into());
+        }
+        *pos += 1;
+        if parts.get(*pos) == Some(&"spaces") {
+            *pos += 1;
+            return Ok((
+                Expression::Split(Box::new(value), None),
+                Kind::List(ElementKind::Text),
+            ));
+        }
+        if *pos == parts.len() {
+            return Err(
+                "Add where to split after 'at', like 'split row at \",\"' or 'at spaces'.".into(),
+            );
+        }
+        let (separator, separator_kind) = parse_part(parts, pos, names, depth + 1)?;
+        if separator_kind != Kind::Text {
+            return Err("Split at text, like 'split row at \",\"'.".into());
+        }
+        if is_empty_text_literal(&separator) {
+            return Err("Split at something with at least one character, like \",\".".into());
+        }
+        Ok((
+            Expression::Split(Box::new(value), Some(Box::new(separator))),
+            Kind::List(ElementKind::Text),
+        ))
+    } else if matches!(token, "letter" | "letters") {
+        letter_form(parts, pos, names, depth)
     } else if matches!(token, "upper" | "lower")
         && parts.get(*pos + 1..=*pos + 2) == Some(&["case", "of"])
     {
@@ -627,11 +687,99 @@ fn parse_part<'a>(
         Ok((Expression::RecordField(record, field), kind))
     } else if token == "note" {
         Err("Write 'note' at the start of a note.".into())
+    } else if parts.get(*pos + 1..=*pos + 2) == Some(&["joined", "by"]) {
+        let Some(Kind::List(element_kind)) = names.get(token).copied() else {
+            return Err(format!(
+                "'joined by' works on a list name, like 'fruits joined by \", \"'. '{token}' is not a list."
+            ));
+        };
+        if element_kind == ElementKind::Boolean {
+            return Err("'joined by' works on lists of text or numbers.".into());
+        }
+        *pos += 3;
+        if *pos == parts.len() {
+            return Err("Add the text to put between items, like 'joined by \", \"'.".into());
+        }
+        let (separator, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Text {
+            return Err("Put text between the items, like 'joined by \", \"'.".into());
+        }
+        Ok((Expression::Joined(token, Box::new(separator)), Kind::Text))
     } else {
         let (value, kind) = term(token, names)?;
         *pos += 1;
         Ok((Expression::Single(value), kind))
     }
+}
+
+fn is_empty_text_literal(expression: &Expression) -> bool {
+    matches!(expression, Expression::Single(Term::Literal(Value::Text(text))) if text.is_empty())
+}
+
+/// `letter N of text` and `letters N through M of text`.
+fn letter_form<'a>(
+    parts: &[&'a str],
+    pos: &mut usize,
+    names: &Names,
+    depth: usize,
+) -> Result<(Expression<'a>, Kind), String> {
+    let word = parts[*pos];
+    let example = if word == "letter" {
+        "letter 1 of name"
+    } else {
+        "letters 2 through 4 of name"
+    };
+    let wrong = || format!("Write '{example}'.");
+    *pos += 1;
+    let number = |pos: &mut usize| -> Result<Expression<'a>, String> {
+        if *pos == parts.len() {
+            return Err(wrong());
+        }
+        let (value, kind) = parse_part(parts, pos, names, depth + 1)?;
+        if kind != Kind::Number {
+            return Err(format!(
+                "Use a whole number for the letter position, like '{example}'."
+            ));
+        }
+        Ok(value)
+    };
+    let first = number(pos)?;
+    let second = if word == "letters" {
+        if parts.get(*pos) == Some(&"to") {
+            return Err(
+                "Write 'through' between the numbers, like 'letters 2 through 4 of name'.".into(),
+            );
+        }
+        if parts.get(*pos) != Some(&"through") {
+            return Err(wrong());
+        }
+        *pos += 1;
+        Some(number(pos)?)
+    } else {
+        None
+    };
+    if parts.get(*pos) != Some(&"of") {
+        return Err(wrong());
+    }
+    *pos += 1;
+    if *pos == parts.len() {
+        return Err(wrong());
+    }
+    let (text, kind) = parse_part(parts, pos, names, depth + 1)?;
+    if kind != Kind::Text {
+        return Err(format!(
+            "'{word}' works on text. Use 'text from' to turn a number into text first."
+        ));
+    }
+    let text = Box::new(text);
+    let first = Box::new(first);
+    Ok((
+        match second {
+            Some(last) => Expression::Letters(first, Box::new(last), text),
+            None => Expression::Letter(first, text),
+        },
+        Kind::Text,
+    ))
 }
 
 fn parse_expr<'a>(
@@ -1344,6 +1492,10 @@ fn is_unquoted_phrase(parts: &[&str], names: &Names) -> bool {
                     | "text"
                     | "uppercase"
                     | "lowercase"
+                    | "trimmed"
+                    | "split"
+                    | "letter"
+                    | "letters"
             )
         )
         && parts.iter().all(|word| {
@@ -1726,7 +1878,9 @@ impl<'a> Parser<'a> {
                         );
                     }
                     let (value, kind) = expression(parts, names)?;
-                    if matches!(kind, Kind::List(_)) && !matches!(value, Expression::List(_)) {
+                    if matches!(kind, Kind::List(_))
+                        && !matches!(value, Expression::List(_) | Expression::Split(..))
+                    {
                         return Err(
                             "Make a new list with 'list of'. A list name cannot be copied yet."
                                 .into(),
@@ -1824,6 +1978,46 @@ impl<'a> Parser<'a> {
                 }
                 ["remove", ..] => {
                     return Err("Write 'remove item 2 from fruits'.".into());
+                }
+                ["replace", "every", rest @ ..] => {
+                    let help = "Write 'replace every \"cat\" with \"dog\" in story'.";
+                    let Some(in_at) = rest.iter().rposition(|word| *word == "in") else {
+                        return Err(help.into());
+                    };
+                    if in_at + 2 != rest.len() {
+                        return Err(help.into());
+                    }
+                    let Some(with_at) = rest[..in_at].iter().position(|word| *word == "with")
+                    else {
+                        return Err(help.into());
+                    };
+                    if with_at == 0 || with_at + 1 == in_at {
+                        return Err(help.into());
+                    }
+                    let name = rest[in_at + 1];
+                    match names.get(name) {
+                        Some(Kind::Text) => {}
+                        Some(kind) => {
+                            return Err(format!(
+                                "'replace every' changes text. '{name}' is {}.",
+                                kind_name_with_article(*kind)
+                            ));
+                        }
+                        None => {
+                            return Err(format!(
+                                "'{name}' might have no value here. Set it to text first."
+                            ));
+                        }
+                    }
+                    let (old, old_kind) = expression(&rest[..with_at], names)?;
+                    let (new, new_kind) = expression(&rest[with_at + 1..in_at], names)?;
+                    if old_kind != Kind::Text || new_kind != Kind::Text {
+                        return Err("Replace text with text, like 'replace every \"cat\" with \"dog\" in story'. Use 'text from' for a number.".into());
+                    }
+                    if is_empty_text_literal(&old) {
+                        return Err("Look for at least one character to replace.".into());
+                    }
+                    Action::TextReplace(name, old, new)
                 }
                 ["replace", ..] => {
                     return Err("Write 'replace item 1 of scores with 95'.".into());

@@ -600,3 +600,35 @@ fn text_operations_are_highlighted() {
             .any(|t| t.kind == "kw" && t.text == "uppercase")
     );
 }
+
+#[test]
+fn second_text_slice_is_highlighted() {
+    let split = tokenize_line("set words to split story at spaces");
+    assert!(split.iter().any(|t| t.kind == "kw" && t.text == "split"));
+    assert!(split.iter().any(|t| t.kind == "op" && t.text == "spaces"));
+    let joined = tokenize_line("show words joined by \", \"");
+    assert!(joined.iter().any(|t| t.kind == "op" && t.text == "joined"));
+    let replace = tokenize_line("replace every \"a\" with \"b\" in story");
+    assert!(
+        replace
+            .iter()
+            .any(|t| t.kind == "cmd" && t.text == "replace")
+    );
+    assert!(replace.iter().any(|t| t.kind == "op" && t.text == "every"));
+    let letters = tokenize_line("show letters 2 through 4 of trimmed name");
+    assert!(
+        letters
+            .iter()
+            .any(|t| t.kind == "kw" && t.text == "letters")
+    );
+    assert!(
+        letters
+            .iter()
+            .any(|t| t.kind == "op" && t.text == "through")
+    );
+    assert!(
+        letters
+            .iter()
+            .any(|t| t.kind == "kw" && t.text == "trimmed")
+    );
+}

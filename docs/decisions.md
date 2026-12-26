@@ -129,7 +129,14 @@ show moved
 - Date: 2026-12-26
 - Decision: Sajid approved the proposed wording for `length of` (text), `contains`, `starts with`, `ends with`, `uppercase of` and `lowercase of`, subject to a grammar check. The check found no clash. Matching is exact; `length of` counts Unicode characters; case changes use Rust's standard Unicode rules and stop at the joined-text budget. `contains`, `starts`, `ends`, `uppercase` and `lowercase` are reserved. See [text-operations.md](design/text-operations.md).
 - Why: Chore scripts mostly work with names and typed answers, and text had no operations of its own.
-- What was ruled out: Case-insensitive variants of the checks (use `lowercase of` on both sides) and counting bytes. Trimming, replacing, splitting, joining and substrings are proposed separately and are not approved.
+- What was ruled out: Case-insensitive variants of the checks (use `lowercase of` on both sides) and counting bytes. Trimming, replacing, splitting, joining and substrings were approved later as the second slice.
+
+### Text operations, second slice
+
+- Date: 2026-12-26
+- Decision: Sajid answered "yes" to building the second slice proposed in [text-operations.md](design/text-operations.md#second-slice-proposal-for-sajid): `trimmed name`, `replace every old with new in name`, `split name at separator`, `split name at spaces`, `list joined by separator`, `letter N of name` and `letters N through M of name`. Text equality stays the exact `is` and `is not`, with no Unicode normalisation. Out-of-range positions, a split with no words and an empty search are failures `try` can catch; budget and list-cap stops are not. `trimmed`, `every`, `split`, `spaces`, `joined`, `letter`, `letters` and `through` are reserved.
+- Why: Chore scripts need to clean up and take apart typed answers and names.
+- What was ruled out: `first N letters of` and `last N letters of`. Reserving `first` and `last` broke an existing program in the test suite, and his request said to keep existing behaviour, so `letters 1 through N` covers that case instead. Also ruled out: `words of`, `join ... with` and `letters 2 to 4`, which clash with existing grammar.
 
 ### Project license
 
