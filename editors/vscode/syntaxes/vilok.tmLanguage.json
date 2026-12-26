@@ -4,6 +4,9 @@
   "scopeName": "source.vilok",
   "patterns": [
     {
+      "include": "#notes"
+    },
+    {
       "include": "#strings"
     },
     {
@@ -11,6 +14,9 @@
     },
     {
       "include": "#commands"
+    },
+    {
+      "include": "#comparisons"
     },
     {
       "include": "#operators"
@@ -26,6 +32,14 @@
     }
   ],
   "repository": {
+    "notes": {
+      "patterns": [
+        {
+          "name": "comment.line.note.vilok",
+          "match": "^\\s*note(?=\\s|$)[^\\r\\n]*"
+        }
+      ]
+    },
     "strings": {
       "patterns": [
         {
@@ -39,15 +53,11 @@
       "patterns": [
         {
           "name": "keyword.control.conditional.vilok",
-          "match": "\\b(if|otherwise|end\\s+if)\\b"
+          "match": "\\b(?:end\\s+if|if|otherwise)\\b"
         },
         {
           "name": "keyword.control.repeat.vilok",
-          "match": "\\b(repeat|times|end\\s+repeat)\\b"
-        },
-        {
-          "name": "keyword.control.record.vilok",
-          "match": "\\bend\\s+record\\b"
+          "match": "\\b(?:end\\s+repeat|repeat|times)\\b"
         }
       ]
     },
@@ -55,7 +65,23 @@
       "patterns": [
         {
           "name": "support.function.builtin.vilok",
-          "match": "\\b(set|show|ask|add|remove|replace)\\b"
+          "match": "\\b(?:set|show|ask)\\b"
+        }
+      ]
+    },
+    "comparisons": {
+      "patterns": [
+        {
+          "name": "keyword.operator.comparison.vilok",
+          "match": "\\bis\\s+(?:more\\s+than|less\\s+than|at\\s+least|at\\s+most|not)\\b"
+        },
+        {
+          "name": "keyword.operator.comparison.vilok",
+          "match": "\\bis\\b"
+        },
+        {
+          "name": "keyword.operator.logical.vilok",
+          "match": "\\b(?:and|or)\\b"
         }
       ]
     },
@@ -66,16 +92,12 @@
           "match": "\\bto\\b"
         },
         {
-          "name": "keyword.operator.comparison.vilok",
-          "match": "\\bis\\b"
-        },
-        {
-          "name": "keyword.operator.list.vilok",
-          "match": "\\b(from|with)\\b"
+          "name": "keyword.operator.concatenation.vilok",
+          "match": "\\bwith\\b"
         },
         {
           "name": "keyword.operator.arithmetic.vilok",
-          "match": "(?<=\\s)\\+(?=\\s)"
+          "match": "(?<=\\s)[+*-](?=\\s)"
         }
       ]
     },
@@ -83,7 +105,7 @@
       "patterns": [
         {
           "name": "keyword.other.vilok",
-          "match": "\\b(for|text|a|number|as|list|length|item|of|record)\\b"
+          "match": "\\b(?:for|text|number|as|note)\\b"
         }
       ]
     },
@@ -91,7 +113,7 @@
       "patterns": [
         {
           "name": "constant.numeric.integer.vilok",
-          "match": "(?<![A-Za-z0-9_])-?[0-9]+(?:\\.[0-9]+)?(?![A-Za-z0-9_])"
+          "match": "(?<![A-Za-z0-9_.])-?[0-9]+(?![A-Za-z0-9_.])"
         }
       ]
     },
@@ -99,7 +121,7 @@
       "patterns": [
         {
           "name": "variable.other.vilok",
-          "match": "\\b[A-Za-z]+\\b"
+          "match": "\\b[a-z]+(?:_[a-z]+)*\\b"
         }
       ]
     }
