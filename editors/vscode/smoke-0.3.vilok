@@ -24,15 +24,13 @@ end if
 repeat 2 times
     set a to a - 1
 end repeat
-try
-    show a
-otherwise
-    show "failed"
-end try
 
 note The following lines illustrate INVALID or unapproved syntax. Keep them as notes:
 note set Price to 5
 note set not_valid_ to 5
+note set fruits to list of "pear"
+note task say_hello
+note set amount to 3.14
 note if age > 10
 note set total to 1 + 2 * 3
 note move file to "Documents"

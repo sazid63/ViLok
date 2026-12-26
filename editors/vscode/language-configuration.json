@@ -14,16 +14,16 @@
       "\""
     ]
   ],
-  "wordPattern": "[a-z]+(?:_[a-z]+)*|[0-9]+",
+  "wordPattern": "\\b[a-z]+(?:_[a-z]+)*\\b|(?<![A-Za-z0-9_.])-?[0-9]+(?![A-Za-z0-9_.])",
   "indentationRules": {
-    "increaseIndentPattern": "^\\s*(?:(?:if\\s+.+)|(?:repeat\\s+.+\\s+times)|try|otherwise)\\s*$",
-    "decreaseIndentPattern": "^\\s*(?:otherwise|end\\s+(?:if|repeat|try))\\s*$"
+    "increaseIndentPattern": "^\\s*(?:if\\s+.+\\s+is(?:\\s+(?:not|more\\s+than|less\\s+than|at\\s+least|at\\s+most))?\\s+.+|repeat\\s+.+\\s+times|otherwise)\\s*$",
+    "decreaseIndentPattern": "^\\s*(?:otherwise|end\\s+(?:if|repeat))\\s*$"
   },
   "folding": {
     "offSide": false,
     "markers": {
-      "start": "^\\s*(?:if\\s+.+|repeat\\s+.+\\s+times|try)\\s*$",
-      "end": "^\\s*end\\s+(?:if|repeat|try)\\s*$"
+      "start": "^\\s*(?:if\\s+.+\\s+is(?:\\s+(?:not|more\\s+than|less\\s+than|at\\s+least|at\\s+most))?\\s+.+|repeat\\s+.+\\s+times)\\s*$",
+      "end": "^\\s*end\\s+(?:if|repeat)\\s*$"
     }
   }
 }
