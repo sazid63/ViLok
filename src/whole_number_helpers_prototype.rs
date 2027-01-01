@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 #[path = "integer_math_prototype.rs"]
-mod integer_math;
+pub(crate) mod integer_math;
 
 pub use integer_math::{ExactNumber, MathError, MathErrorKind, MathLimits, gcd, is_divisible, lcm};
 

@@ -4,6 +4,8 @@ mod library;
 mod library_csv;
 #[cfg(feature = "candidate-graph-library")]
 mod library_graph;
+#[cfg(feature = "candidate-integer-helpers")]
+mod library_integer;
 mod library_json;
 #[cfg(feature = "candidate-markup-data")]
 mod library_markup;

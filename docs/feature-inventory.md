@@ -64,6 +64,7 @@ Compatibility: `count from ... to ... as place` remains accepted by the approved
 | Named modules | Host-named task files and `module.task` calls, behind the opt-in `candidate-modules` feature ([rules](named-modules.md)) |
 | Local graph analysis | Candidate-only `network.*` calls over number vertex lists and typed edge tables; requires `candidate-graph-library` ([contracts and limits](design/graph-library.md)) |
 | Exact numerical helpers | `numerics.polynomial`, `numerics.sequence`, `numerics.interpolate`, and `numerics.trapezoidal_integral`, behind `candidate-numerical-helpers` ([details](design/pure-library-source.md#opt-in-exact-numerical-helpers)) |
+| Exact integer helpers | `integer.gcd`, `integer.lcm`, `integer.is_divisible`, `integer.sign`, `integer.is_even`, `integer.is_odd`, and bounded `integer.is_prime`, behind `candidate-integer-helpers` ([details](design/pure-library-source.md#candidate-exact-integer-helpers)) |
 | Type inspection | `type of value`; static checks `is a number`, `is text`, `is a boolean/list/record` |
 | Exact matrix and vector library | `matrix.identity`, `matrix.diagonal`, square checks, trace, determinant, inverse, solve and checked vector operations behind opt-in `candidate-matrix-library` ([details](design/matrix-library.md)) |
 
