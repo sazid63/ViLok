@@ -47,3 +47,15 @@ cargo test --locked --no-default-features --features candidate-tables --test tab
 ```
 
 The normal playground uses the same parser/checker and runtime through WebAssembly.
+
+## Candidate: charge only for changed rows
+
+The default-off feature `candidate-table-costs` changes how much work an insert or update does and charges. It adds no syntax and changes no result. A long run can do more before it reaches the shared run budget.
+
+Rows are checked when they are written, and only checked code can write them. With the feature, inserting or updating does not read the other rows again. If a caller passes tighter limits than the retained rows are known to fit, the model scans them all, as it does without the feature.
+
+- **Insert:** one step per cell, one for the row and one per byte. When the row lists are full they move to twice the room, which costs two more steps per retained row. That moment is modeled, so it is the same on every platform. Removing rows keeps the room, and imported lists start full.
+- **Update:** the column names, one step per column, the requested name, the old bytes, the new bytes and one for the cell.
+- **Remove and read:** unchanged.
+
+Work is charged before the table changes.

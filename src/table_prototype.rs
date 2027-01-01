@@ -10,6 +10,10 @@ pub const MAX_TABLE_CELL_BYTES: usize = 1_024;
 pub const MAX_NUMBER_BYTES: usize = 64;
 pub const MAX_TABLE_WORK: usize = 1_000_000;
 
+/// Opt-in: trust rows that were checked when they were written, instead of checking
+/// them all again before each change.
+pub const TRUST_CHECKED_ROWS: bool = cfg!(feature = "candidate-table-costs");
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColumnKind {
     Text,
@@ -95,12 +99,24 @@ impl Default for TableBudget {
 }
 
 /// A fixed-schema table with ordered rows and one-based public row positions.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Table {
     schema: Vec<Column>,
     rows: Vec<Vec<Cell>>,
     byte_size: usize,
+    /// The largest cell ever accepted, in bytes. It never shrinks, so it is an upper
+    /// bound on every retained cell and spares a scan of rows that were already checked.
+    widest_cell: usize,
 }
+
+/// `widest_cell` is history, not content, so it does not take part in equality.
+impl PartialEq for Table {
+    fn eq(&self, other: &Self) -> bool {
+        self.schema == other.schema && self.rows == other.rows
+    }
+}
+
+impl Eq for Table {}
 
 impl Table {
     pub fn empty(schema: Vec<Column>, budget: TableBudget) -> Result<Self, String> {
@@ -115,6 +131,7 @@ impl Table {
             schema,
             rows: Vec::new(),
             byte_size,
+            widest_cell: 0,
         })
     }
 
@@ -154,7 +171,7 @@ impl Table {
         budget: TableBudget,
         work: &mut usize,
     ) -> Result<(), String> {
-        let current_size = self.validate_budget(budget, work)?;
+        let current_size = self.retained_size(budget, work)?;
         let new_row_count = self
             .rows
             .len()
@@ -168,6 +185,7 @@ impl Table {
         }
 
         let mut added_bytes = 0usize;
+        let mut widest_cell = self.widest_cell;
         for row in &rows {
             spend_table_work(work, budget.max_work, 1)?;
             if row.len() != self.schema.len() {
@@ -180,6 +198,7 @@ impl Table {
             for (value, column) in row.iter().zip(&self.schema) {
                 spend_table_work(work, budget.max_work, value.byte_size().max(1))?;
                 validate_cell_for_column(value, column, budget)?;
+                widest_cell = widest_cell.max(value.byte_size());
                 added_bytes = added_bytes
                     .checked_add(value.byte_size())
                     .ok_or_else(|| "table byte size overflow".to_string())?;
@@ -194,6 +213,7 @@ impl Table {
             .map_err(|_| "not enough memory to add table rows".to_string())?;
         self.rows.extend(rows);
         self.byte_size = new_size;
+        self.widest_cell = widest_cell;
         Ok(())
     }
 
@@ -210,7 +230,7 @@ impl Table {
         budget: TableBudget,
     ) -> Result<(), String> {
         let mut work = 0;
-        let current_size = self.validate_budget(budget, &mut work)?;
+        let current_size = self.retained_size(budget, &mut work)?;
         spend_table_work(&mut work, budget.max_work, value.byte_size().max(1))?;
         let row_index = self.row_index(row)?;
         let column_index = self.column_index(column)?;
@@ -224,6 +244,7 @@ impl Table {
             .ok_or_else(|| "table byte size overflow".to_string())?;
         check_byte_limit(new_size, budget)?;
 
+        self.widest_cell = self.widest_cell.max(value.byte_size());
         self.rows[row_index][column_index] = value;
         self.byte_size = new_size;
         Ok(())
@@ -253,6 +274,24 @@ impl Table {
             .iter()
             .position(|column| column.name == name)
             .ok_or_else(|| format!("unknown column {name:?}"))
+    }
+
+    /// The size of the retained rows, without reading them when that is already known.
+    ///
+    /// Without the candidate feature this is always the full scan. With it: every write goes through this type and is checked against its column, so kinds and
+    /// number spelling cannot have changed. Only the limits can differ between calls. When
+    /// the totals show that everything kept still fits them, there is nothing to look for.
+    /// Otherwise the full scan runs, and reports exactly what it always did.
+    fn retained_size(&self, budget: TableBudget, work: &mut usize) -> Result<usize, String> {
+        if TRUST_CHECKED_ROWS
+            && self.schema.len() <= budget.max_columns
+            && self.rows.len() <= budget.max_rows
+            && self.widest_cell <= budget.max_cell_bytes
+            && self.byte_size <= budget.max_bytes
+        {
+            return Ok(self.byte_size);
+        }
+        self.validate_budget(budget, work)
     }
 
     fn validate_budget(&self, budget: TableBudget, work: &mut usize) -> Result<usize, String> {
@@ -733,5 +772,123 @@ mod tests {
         assert_eq!(original.row_count(), 2);
         assert_eq!(copy.cell(1, "item").unwrap(), &Cell::Text("Changed".into()));
         assert_eq!(copy.row_count(), 1);
+    }
+
+    fn text_table(cells: &[&str]) -> Table {
+        let schema = vec![Column {
+            name: "item".into(),
+            kind: ColumnKind::Text,
+        }];
+        let mut table = Table::empty(schema, TableBudget::default()).unwrap();
+        for cell in cells {
+            table
+                .add_row(vec![Cell::Text((*cell).into())], TableBudget::default())
+                .unwrap();
+        }
+        table
+    }
+
+    #[test]
+    fn a_tighter_budget_still_checks_every_retained_cell() {
+        let tight = TableBudget {
+            max_cell_bytes: 4,
+            ..Default::default()
+        };
+        let mut table = text_table(&["tea", "coffee"]);
+        let before = table.clone();
+        let error = table.add_row(vec![Cell::Text("bun".into())], tight);
+        assert_eq!(error.unwrap_err(), "cell size 6 exceeds limit 4");
+        let error = table.update_cell(1, "item", Cell::Text("bun".into()), tight);
+        assert_eq!(error.unwrap_err(), "cell size 6 exceeds limit 4");
+        assert_eq!(table, before);
+
+        // The wide cell is gone. Its size is still remembered, so the scan runs, and passes.
+        table.delete_row(2).unwrap();
+        table
+            .add_row(vec![Cell::Text("bun".into())], tight)
+            .unwrap();
+        assert_eq!(table, text_table(&["tea", "bun"]));
+
+        let small = TableBudget {
+            max_bytes: 9,
+            ..Default::default()
+        };
+        let error = table.update_cell(1, "item", Cell::Text("t".into()), small);
+        assert_eq!(error.unwrap_err(), "table size 10 exceeds byte limit 9");
+    }
+
+    #[test]
+    fn a_cell_widened_by_an_update_is_remembered_too() {
+        let tight = TableBudget {
+            max_cell_bytes: 4,
+            ..Default::default()
+        };
+        let mut table = text_table(&["tea"]);
+        table
+            .update_cell(
+                1,
+                "item",
+                Cell::Text("coffee".into()),
+                TableBudget::default(),
+            )
+            .unwrap();
+        let error = table.add_row(vec![Cell::Text("bun".into())], tight);
+        assert_eq!(error.unwrap_err(), "cell size 6 exceeds limit 4");
+        assert_eq!(table.row_count(), 1);
+    }
+
+    #[test]
+    fn tighter_limits_after_any_changes_agree_with_a_full_scan() {
+        let mut state = 7u32;
+        let mut random = |below: usize| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            state as usize % below
+        };
+        let (mut skipped, mut refused) = (0, 0);
+        for _ in 0..200 {
+            let mut table = text_table(&["tea"]);
+            for _ in 0..30 {
+                let cell = Cell::Text("x".repeat(random(12)));
+                let row = random(table.row_count().max(1)) + 1;
+                match random(5) {
+                    0 | 1 => table.add_row(vec![cell], TableBudget::default()).unwrap(),
+                    2 | 3 if table.row_count() > 0 => table
+                        .update_cell(row, "item", cell, TableBudget::default())
+                        .unwrap(),
+                    _ if table.row_count() > 0 => drop(table.delete_row(row).unwrap()),
+                    _ => {}
+                }
+                let budget = TableBudget {
+                    max_rows: random(16),
+                    max_cell_bytes: random(14),
+                    max_bytes: random(120),
+                    ..Default::default()
+                };
+                let (mut quick, mut full) = (0, 0);
+                let answer = table.retained_size(budget, &mut quick);
+                assert_eq!(answer, table.validate_budget(budget, &mut full));
+                skipped += usize::from(quick < full);
+                refused += usize::from(answer.is_err());
+            }
+        }
+        assert!(refused > 100);
+        assert_eq!(skipped > 100, TRUST_CHECKED_ROWS); // the default always scans
+    }
+
+    #[cfg(feature = "candidate-table-costs")]
+    #[test]
+    fn work_is_spent_on_new_rows_and_not_on_checked_ones() {
+        let mut table = text_table(&["coffee"; 100]);
+        let mut work = 0;
+        table
+            .add_rows_with_work(
+                vec![vec![Cell::Text("tea".into())]],
+                TableBudget::default(),
+                &mut work,
+            )
+            .unwrap();
+        assert_eq!(work, 4); // one row and three bytes
     }
 }

@@ -21,6 +21,11 @@ candidate-dictionaries = []
 # Approved typed table source; explicit legacy opt-out remains available.
 candidate-tables = []
 
+# Candidate: do not check retained table rows again on each insert and update, and
+# charge only for the work that is left. Changes how many steps a run can take.
+# Default-off until approved by the maintainer.
+candidate-table-costs = ["candidate-tables"]
+
 # Approved fixed heterogeneous tuple source.
 candidate-tuples = []
 # Approved scalar ordered sets; explicit compatibility opt-out remains.
