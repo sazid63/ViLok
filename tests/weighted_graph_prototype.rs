@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 #[path = "../src/weighted_graph_prototype.rs"]
 mod weighted_graph_prototype;
+use vilok::decimal;
 use vilok::decimal::Decimal;
 use weighted_graph_prototype::{Error, Graph, Limits};
 fn d(s: &str) -> Decimal {
@@ -75,4 +76,29 @@ fn checked_route_weight() {
     let big = d("9223372036854775807");
     let g = Graph::new(&[1, 2, 3], &[(1, 2, big), (2, 3, big)], true, l()).unwrap();
     assert!(matches!(g.shortest(1, 3), Err(Error::Overflow)));
+}
+
+#[test]
+fn counts_degrees_weak_components_and_breadth_first_paths() {
+    let g = Graph::new(
+        &[10, 20, 30, 40, 50],
+        &[
+            (10, 30, d("2")),
+            (10, 20, d("1")),
+            (20, 40, d("1")),
+            (30, 40, d("1")),
+        ],
+        true,
+        l(),
+    )
+    .unwrap();
+    assert_eq!(g.vertex_count(), 5);
+    assert_eq!(g.edge_count(), 4);
+    assert_eq!(g.degree(10), Ok(2));
+    assert_eq!(g.degree(40), Ok(0));
+    assert_eq!(g.component_count(), Ok(2));
+    assert_eq!(g.component_members(10), Ok(vec![10, 20, 30, 40]));
+    assert_eq!(g.component_members(50), Ok(vec![50]));
+    assert_eq!(g.breadth_first(10, 40), Ok(Some(vec![10, 30, 40])));
+    assert_eq!(g.breadth_first(40, 10), Ok(None));
 }

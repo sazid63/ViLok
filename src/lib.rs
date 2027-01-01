@@ -22,6 +22,8 @@ pub mod tuple_prototype;
 mod units_prototype;
 pub mod uri_prototype;
 pub mod web;
+#[cfg(feature = "candidate-graph-library")]
+mod weighted_graph_prototype;
 
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;

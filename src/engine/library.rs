@@ -56,6 +56,8 @@ const GROUPS: &[&str] = &[
     "matrix",
     #[cfg(feature = "candidate-matrix-library")]
     "vector",
+    #[cfg(feature = "candidate-graph-library")]
+    "network",
     #[cfg(feature = "candidate-pattern-matching")]
     "pattern",
     #[cfg(feature = "candidate-uri-utils")]
@@ -95,6 +97,8 @@ pub(super) fn signature(name: &str) -> Option<(Vec<Kind>, Kind)> {
         "matrix" | "vector" if cfg!(feature = "candidate-matrix-library") => {
             library_matrix::signature(name)
         }
+        #[cfg(feature = "candidate-graph-library")]
+        "network" => library_graph::signature(name),
         "math" if available(name) => library_math::signature(name),
         "stats" if available(name) => library_stats::signature(name),
         #[cfg(feature = "candidate-pattern-matching")]
@@ -147,6 +151,8 @@ pub(super) fn call(
         Some("csv") => library_csv::call(name, args, value_limit, budget),
         Some("units") => library_units::call(name, args, value_limit, budget),
         Some("matrix" | "vector") => library_matrix::call(name, args, budget),
+        #[cfg(feature = "candidate-graph-library")]
+        Some("network") => library_graph::call(name, args, budget),
         #[cfg(feature = "candidate-pattern-matching")]
         Some("pattern") => library_pattern::call(name, args, value_limit, budget),
         #[cfg(feature = "candidate-uri-utils")]
@@ -199,6 +205,10 @@ mod tests {
                 cfg!(feature = "candidate-matrix-library"),
             ),
             ("vector.dot", cfg!(feature = "candidate-matrix-library")),
+            (
+                "network.vertex_count",
+                cfg!(feature = "candidate-graph-library"),
+            ),
             (
                 "pattern.matches",
                 cfg!(feature = "candidate-pattern-matching"),

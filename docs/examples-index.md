@@ -45,6 +45,7 @@ interpreter but not yet approved as stable language behavior.
 | [interactive-calculator.vilok](../examples/interactive-calculator.vilok) | Candidate ([decisions](decisions.md)) | Candidate task composition and reusable arithmetic |
 | [measurement-conversion.vilok](../examples/measurement-conversion.vilok) | Stable | Fixed tuple returned by a task and atomic unpack of a number and unit |
 | [stock-count.vilok](../examples/stock-count.vilok) | Stable | Typed number dictionary, key replacement, insertion order and missing-key handling |
+| [network-route-planning.vilok](../examples/candidates/network-route-planning.vilok) | Candidate (`candidate-graph-library`) | Directed route planning, breadth-first and weighted paths, degree and weak components |
 
 ### Try the recipe scaling example
 

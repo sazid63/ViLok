@@ -62,6 +62,7 @@ Compatibility: `count from ... to ... as place` remains accepted by the approved
 | Condition candidates | `otherwise if`, `is between`, `is empty` |
 | Library aliases (1.2.0-candidate) | 16 `math.*`, `stats.*` and `text.*` calls that repeat existing wording, behind the opt-in `candidate-library-extended` feature ([list](design/library-extension.md#same-meaning-as-existing-wording)) |
 | Named modules | Host-named task files and `module.task` calls, behind the opt-in `candidate-modules` feature ([rules](named-modules.md)) |
+| Local graph analysis | Candidate-only `network.*` calls over number vertex lists and typed edge tables; requires `candidate-graph-library` ([contracts and limits](design/graph-library.md)) |
 | Type inspection | `type of value`; static checks `is a number`, `is text`, `is a boolean/list/record` |
 | Exact matrix and vector library | `matrix.identity`, `matrix.diagonal`, square checks, trace, determinant, inverse, solve and checked vector operations behind opt-in `candidate-matrix-library` ([details](design/matrix-library.md)) |
 

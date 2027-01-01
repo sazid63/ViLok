@@ -42,6 +42,9 @@ candidate-library-extended = ["candidate-library"]
 # Exact matrix and vector library calls remain opt-in until separately approved.
 candidate-matrix-library = ["candidate-library", "candidate-fixed-collections"]
 
+# Experimental local graph analysis. Calls operate on supplied number lists
+# and typed edge tables; this source surface is not enabled by default.
+candidate-graph-library = ["candidate-library"]
 # Candidate bounded pattern matching (classes, find, count, extract, replace).
 # Default-off until approved by the maintainer.
 candidate-pattern-matching = ["candidate-library"]

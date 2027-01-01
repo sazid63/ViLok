@@ -1,0 +1,23 @@
+set locations to list of 101, 205, 310, 450, 999
+set roads to table
+column source as number
+column target as number
+column weight as number
+end table
+add row 101, 205, 4 to roads
+add row 101, 310, 2 to roads
+add row 310, 205, 1 to roads
+add row 205, 450, 2 to roads
+add row 310, 450, 8 to roads
+
+show library network.vertex_count using locations, roads, yes
+show library network.edge_count using locations, roads, yes
+show library network.degree using locations, roads, yes, 205
+show library network.neighbors using locations, roads, yes, 101
+show library network.component_count using locations, roads, yes
+show library network.reachable using locations, roads, yes, 101, 450
+show library network.reachable using locations, roads, yes, 450, 101
+show library network.breadth_first_path using locations, roads, yes, 101, 450
+show library network.shortest_path using locations, roads, yes, 101, 450
+show library network.shortest_cost using locations, roads, yes, 101, 450
+show library network.component_members using locations, roads, yes, 999

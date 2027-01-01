@@ -1,6 +1,6 @@
 //! Proposal only: exact weighted routes between synthetic numeric identifiers.
 #![forbid(unsafe_code)]
-use vilok::decimal::Decimal;
+use crate::decimal::Decimal;
 
 #[derive(Clone, Copy)]
 pub struct Limits {
@@ -37,6 +37,8 @@ fn filled<T: Clone>(n: usize, x: T) -> Result<Vec<T>> {
 pub struct Graph {
     ids: Vec<u32>,
     adj: Vec<Vec<(usize, Decimal)>>,
+    weak_adj: Vec<Vec<usize>>,
+    edges: usize,
     limits: Limits,
 }
 impl Graph {
@@ -70,6 +72,8 @@ impl Graph {
         let mut g = Self {
             ids: Vec::new(),
             adj: Vec::new(),
+            weak_adj: Vec::new(),
+            edges: 0,
             limits,
         };
         let mut left = limits.work;
@@ -82,6 +86,7 @@ impl Graph {
             };
             push(&mut g.ids, id)?;
             push(&mut g.adj, Vec::new())?;
+            push(&mut g.weak_adj, Vec::new())?;
         }
         let mut arcs = 0usize;
         for &(a, b, w) in edges {
@@ -102,8 +107,81 @@ impl Graph {
             if reverse {
                 g.arc(j, i, w, &mut left)?;
             }
+            push(&mut g.weak_adj[i], j)?;
+            if i != j {
+                push(&mut g.weak_adj[j], i)?;
+            }
+            g.edges = g.edges.checked_add(1).ok_or(Error::Limit)?;
         }
         Ok(g)
+    }
+    pub fn vertex_count(&self) -> usize {
+        self.ids.len()
+    }
+    pub fn edge_count(&self) -> usize {
+        self.edges
+    }
+    pub fn degree(&self, id: u32) -> Result<usize> {
+        let mut left = self.limits.work;
+        let index = self.index(id, &mut left)?;
+        Ok(self.adj[index].len())
+    }
+    fn weak_reachable(&self, start: usize, left: &mut usize) -> Result<Vec<bool>> {
+        let mut seen = filled(self.ids.len(), false)?;
+        let mut queue = Vec::new();
+        push(&mut queue, start)?;
+        seen[start] = true;
+        let mut next = 0;
+        while next < queue.len() {
+            tick(left)?;
+            let current = queue[next];
+            next += 1;
+            for &neighbor in &self.weak_adj[current] {
+                tick(left)?;
+                if !seen[neighbor] {
+                    seen[neighbor] = true;
+                    push(&mut queue, neighbor)?;
+                }
+            }
+        }
+        Ok(seen)
+    }
+    pub fn component_members(&self, id: u32) -> Result<Vec<u32>> {
+        let mut left = self.limits.work;
+        let start = self.index(id, &mut left)?;
+        let seen = self.weak_reachable(start, &mut left)?;
+        let count = seen.iter().filter(|&&found| found).count();
+        if count > self.limits.output {
+            return Err(Error::Limit);
+        }
+        let mut members = Vec::new();
+        members.try_reserve_exact(count).map_err(|_| Error::Limit)?;
+        for (index, &found) in seen.iter().enumerate() {
+            tick(&mut left)?;
+            if found {
+                members.push(self.ids[index]);
+            }
+        }
+        Ok(members)
+    }
+    pub fn component_count(&self) -> Result<usize> {
+        let mut left = self.limits.work;
+        left = left.checked_sub(self.ids.len()).ok_or(Error::Limit)?;
+        let mut seen = filled(self.ids.len(), false)?;
+        let mut count = 0;
+        for start in 0..self.ids.len() {
+            tick(&mut left)?;
+            if seen[start] {
+                continue;
+            }
+            let reached = self.weak_reachable(start, &mut left)?;
+            for (index, found) in reached.into_iter().enumerate() {
+                tick(&mut left)?;
+                seen[index] |= found;
+            }
+            count += 1;
+        }
+        Ok(count)
     }
     pub fn neighbors(&self, id: u32) -> Result<Vec<u32>> {
         let mut left = self.limits.work;
@@ -145,6 +223,52 @@ impl Graph {
             }
         }
         Ok(false)
+    }
+    pub fn breadth_first(&self, src: u32, dst: u32) -> Result<Option<Vec<u32>>> {
+        let mut left = self.limits.work;
+        let start = self.index(src, &mut left)?;
+        let target = self.index(dst, &mut left)?;
+        let n = self.ids.len();
+        left = left
+            .checked_sub(n.checked_mul(2).ok_or(Error::Limit)?)
+            .ok_or(Error::Limit)?;
+        let mut seen = filled(n, false)?;
+        let mut previous = filled(n, None)?;
+        let mut queue = Vec::new();
+        push(&mut queue, start)?;
+        seen[start] = true;
+        let mut next = 0;
+        while next < queue.len() {
+            tick(&mut left)?;
+            let current = queue[next];
+            next += 1;
+            if current == target {
+                let mut path = Vec::new();
+                let mut index = target;
+                loop {
+                    tick(&mut left)?;
+                    if path.len() >= self.limits.output {
+                        return Err(Error::Limit);
+                    }
+                    push(&mut path, self.ids[index])?;
+                    if index == start {
+                        break;
+                    }
+                    index = previous[index].ok_or(Error::Limit)?;
+                }
+                path.reverse();
+                return Ok(Some(path));
+            }
+            for &(neighbor, _) in &self.adj[current] {
+                tick(&mut left)?;
+                if !seen[neighbor] {
+                    seen[neighbor] = true;
+                    previous[neighbor] = Some(current);
+                    push(&mut queue, neighbor)?;
+                }
+            }
+        }
+        Ok(None)
     }
     pub fn shortest(&self, src: u32, dst: u32) -> Result<Option<(Decimal, Vec<u32>)>> {
         let mut left = self.limits.work;

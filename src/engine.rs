@@ -2,6 +2,8 @@ mod big_decimal;
 mod dictionary;
 mod library;
 mod library_csv;
+#[cfg(feature = "candidate-graph-library")]
+mod library_graph;
 mod library_json;
 #[cfg(feature = "candidate-markup-data")]
 mod library_markup;

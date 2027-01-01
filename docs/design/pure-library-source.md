@@ -64,6 +64,15 @@ cargo run --locked -- run docs/design/library-catalog-1-2.vilok
 The sixteen opt-in aliases have separate [run instructions](library-extension.md);
 a successful opt-in run does not make them part of the approved 1.2.0 catalog.
 
+## Candidate local network analysis
+
+`candidate-graph-library` adds a separate, default-off set of
+`network.*` calls. It accepts a typed vertex-number list and an edge table with
+the exact `source`, `target`, and `weight` number columns. Direction,
+component, traversal, tie-breaking, and work-limit semantics are specified in
+the [candidate graph reference](graph-library.md). This opt-in does not change
+the approved catalog or make graph operations available in ordinary builds.
+
 ## Text
 
 | Function | Input kinds | Result |
