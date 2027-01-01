@@ -62,3 +62,5 @@ candidate-markup-data = ["candidate-library"]
 # Unapproved prototype: host-named modules and qualified task references such as
 # `money.total`. Off by default until Sajid decides on it.
 candidate-modules = []
+# Candidate source registry for exact whole-number helpers; default-off.
+candidate-integer-helpers = ["candidate-library"]

@@ -1,0 +1,17 @@
+note Align maintenance and inspection cycles for two machines.
+
+set machine_a_minutes to 84
+set machine_b_minutes to 126
+
+set shared_service_interval to library integer.gcd using machine_a_minutes, machine_b_minutes
+show shared_service_interval
+
+set simultaneous_reset_interval to library integer.lcm using machine_a_minutes, machine_b_minutes
+show simultaneous_reset_interval
+show library integer.is_divisible using simultaneous_reset_interval, machine_a_minutes
+
+show library integer.sign using -12
+show library integer.is_even using machine_b_minutes
+show library integer.is_odd using machine_a_minutes
+show library integer.is_prime using 97
+show library math.factorial using 5

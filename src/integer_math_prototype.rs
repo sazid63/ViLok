@@ -67,6 +67,16 @@ fn checked_abs_i128(n: i128) -> Result<i128, MathError> {
 }
 
 pub fn gcd(a: ExactNumber, b: ExactNumber, limits: MathLimits) -> Result<i128, MathError> {
+    gcd_with_step_charge(a, b, limits, || true)
+}
+
+/// Runs Euclid's algorithm while charging the caller before each division.
+pub fn gcd_with_step_charge(
+    a: ExactNumber,
+    b: ExactNumber,
+    limits: MathLimits,
+    mut charge_step: impl FnMut() -> bool,
+) -> Result<i128, MathError> {
     let mut x = checked_abs_i128(require_whole_int(a)?)?;
     let mut y = checked_abs_i128(require_whole_int(b)?)?;
     let mut steps = 0usize;
@@ -80,6 +90,12 @@ pub fn gcd(a: ExactNumber, b: ExactNumber, limits: MathLimits) -> Result<i128, M
                 format!("gcd exceeded max_steps ({})", limits.max_steps),
             ));
         }
+        if !charge_step() {
+            return Err(MathError::new(
+                MathErrorKind::StepLimitExceeded,
+                "gcd exceeded the run step limit",
+            ));
+        }
         let r = x % y;
         x = y;
         y = r;
@@ -88,12 +104,22 @@ pub fn gcd(a: ExactNumber, b: ExactNumber, limits: MathLimits) -> Result<i128, M
 }
 
 pub fn lcm(a: ExactNumber, b: ExactNumber, limits: MathLimits) -> Result<i128, MathError> {
+    lcm_with_step_charge(a, b, limits, || true)
+}
+
+/// Runs LCM's GCD phase with the caller's shared per-step charge.
+pub fn lcm_with_step_charge(
+    a: ExactNumber,
+    b: ExactNumber,
+    limits: MathLimits,
+    mut charge_step: impl FnMut() -> bool,
+) -> Result<i128, MathError> {
     let x = checked_abs_i128(require_whole_int(a)?)?;
     let y = checked_abs_i128(require_whole_int(b)?)?;
     if x == 0 || y == 0 {
         return Ok(0);
     }
-    let g = gcd(
+    let g = gcd_with_step_charge(
         ExactNumber {
             unscaled: x,
             scale: 0,
@@ -103,6 +129,7 @@ pub fn lcm(a: ExactNumber, b: ExactNumber, limits: MathLimits) -> Result<i128, M
             scale: 0,
         },
         limits,
+        &mut charge_step,
     )?;
     (x / g).checked_mul(y).ok_or_else(|| {
         MathError::new(

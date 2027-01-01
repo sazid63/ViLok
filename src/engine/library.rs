@@ -60,6 +60,8 @@ const GROUPS: &[&str] = &[
     "network",
     #[cfg(feature = "candidate-numerical-helpers")]
     "numerics",
+    #[cfg(feature = "candidate-integer-helpers")]
+    "integer",
     #[cfg(feature = "candidate-pattern-matching")]
     "pattern",
     #[cfg(feature = "candidate-uri-utils")]
@@ -103,6 +105,8 @@ pub(super) fn signature(name: &str) -> Option<(Vec<Kind>, Kind)> {
         "network" => library_graph::signature(name),
         #[cfg(feature = "candidate-numerical-helpers")]
         "numerics" => library_numerics::signature(name),
+        #[cfg(feature = "candidate-integer-helpers")]
+        "integer" => library_integer::signature(name),
         "math" if available(name) => library_math::signature(name),
         "stats" if available(name) => library_stats::signature(name),
         #[cfg(feature = "candidate-pattern-matching")]
@@ -159,6 +163,8 @@ pub(super) fn call(
         Some("network") => library_graph::call(name, args, budget),
         #[cfg(feature = "candidate-numerical-helpers")]
         Some("numerics") => library_numerics::call(name, args, budget),
+        #[cfg(feature = "candidate-integer-helpers")]
+        Some("integer") => library_integer::call(name, args, budget),
         #[cfg(feature = "candidate-pattern-matching")]
         Some("pattern") => library_pattern::call(name, args, value_limit, budget),
         #[cfg(feature = "candidate-uri-utils")]
@@ -219,6 +225,7 @@ mod tests {
                 "numerics.polynomial",
                 cfg!(feature = "candidate-numerical-helpers"),
             ),
+            ("integer.gcd", cfg!(feature = "candidate-integer-helpers")),
             (
                 "pattern.matches",
                 cfg!(feature = "candidate-pattern-matching"),
