@@ -274,10 +274,7 @@ fn reset_gallery_filters() {
     gallery_filter();
 }
 pub fn start() {
-    theme("vilok-site-theme");
-    if let Some(t) = optional("themeToggle") {
-        event(&t, "click", |_| toggle_theme("vilok-site-theme"));
-    }
+    init_theme("themeToggle", "vilok-site-theme");
     if let (Some(btn), Some(nav)) = (optional("menuToggle"), optional("navLinks")) {
         let menu = btn.clone();
         event(&btn, "click", move |_| {

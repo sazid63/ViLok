@@ -556,7 +556,7 @@ fn save_progress() {
     storage_set(PROGRESS, &format!("[{progress}]"));
 }
 fn storage() {
-    theme(THEME);
+    init_theme("themeBtn", THEME);
     if let Some(n) = storage_get(FONT).and_then(|v| v.parse().ok()) {
         font(n);
     }
@@ -1128,7 +1128,6 @@ fn wire() {
             sync_example_select();
         }
     });
-    event_id("themeBtn", "click", |_| toggle_theme(THEME));
     event_id("settingsBtn", "click", |_| {
         let panel = get("settingsPanel");
         let hidden = !panel.hidden();

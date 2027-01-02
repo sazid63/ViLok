@@ -3,7 +3,25 @@ No signed-in profile, third-party URLs, credentials, or user data is used.
 Run: python scripts/check-browser.py
 """
 import subprocess, os, time, urllib.request, pathlib, json, sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+
+def check_theme_toggle(page, scope, selector):
+    button = scope.locator(selector)
+
+    def check_state(theme):
+        expect(scope.locator("html")).to_have_attribute("data-theme", theme)
+        expect(button).to_have_text(f"Theme: {theme.title()}")
+        expect(button).to_have_accessible_name("Dark theme")
+        expect(button).to_have_attribute("aria-pressed", str(theme == "dark").lower())
+
+    check_state("dark")
+    button.click()
+    check_state("light")
+    page.reload(wait_until="networkidle")
+    check_state("light")
+    button.press("Space")
+    check_state("dark")
+
 root=pathlib.Path(__file__).resolve().parent.parent
 exe=root/"target/debug"/("vilok-web.exe" if os.name=="nt" else "vilok-web")
 env=dict(os.environ,PORT="4187")
@@ -24,10 +42,10 @@ try:
   page.on("console",lambda m: print("console",m.type,m.text) if m.type=="error" else None)
   page.on("dialog",lambda d:d.accept())
   page.goto(base);page.wait_for_load_state("networkidle")
-  page.locator("#themeToggle").click();assert page.locator("html").get_attribute("data-theme")=="light" or page.locator("html").get_attribute("data-theme")=="dark"
+  check_theme_toggle(page, page, "#themeToggle")
   page.locator("#searchToggle").click();page.locator("#searchInput").fill("security");page.locator("#searchResults .search-item").first.wait_for()
   assert "Security" in page.locator("#searchResults").inner_text();page.keyboard.press("Escape");assert not page.locator("#searchBackdrop").is_visible()
-  findings.append("site theme and local search")
+  findings.append("site theme toggle, reload and local search")
   page.goto(base+"/examples/");page.wait_for_load_state("networkidle");page.locator("#exampleSearch").fill("discount")
   assert page.locator("[data-example-card]:visible").count()>=1
   assert page.locator("[data-example-card]:visible").count()<page.locator("[data-example-card]").count()
@@ -37,6 +55,9 @@ try:
   page.goto(base+"/playground/?example=quiz");page.wait_for_load_state("networkidle")
   fr=page.frame_locator(".playground-frame")
   fr.locator("#engineStatus").get_by_text("Rust/WASM ready").wait_for(timeout=15000)
+  check_theme_toggle(page, fr, "#themeBtn")
+  expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+  findings.append("independent playground theme toggle and reload")
   ed=fr.locator("#codeEditor")
   assert "8 + 7" in ed.input_value()
   fr.locator("#inputLines").fill("15");fr.locator("#checkBtn").click()
