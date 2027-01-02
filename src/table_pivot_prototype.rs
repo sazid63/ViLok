@@ -70,7 +70,10 @@ fn key_of(cell: &Cell) -> Result<Key<'_>, String> {
 
 fn col_label(key: &Key<'_>) -> String {
     match key {
-        Key::Number(d) => d.to_string(),
+        Key::Number(d) => {
+            let s = d.to_string().replace('-', "neg_").replace('.', "_");
+            format!("n_{s}")
+        }
         Key::Text(s) => (*s).to_string(),
         Key::Flag(true) => "yes".to_string(),
         Key::Flag(false) => "no".to_string(),
