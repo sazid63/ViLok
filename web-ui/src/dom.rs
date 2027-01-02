@@ -104,19 +104,29 @@ pub fn storage_remove(key: &str) {
         let _ = s.remove_item(key);
     }
 }
-pub fn theme(key: &str) {
-    if let Some(t) = storage_get(key).filter(|s| matches!(s.as_str(), "dark" | "light")) {
-        attr(&root(), "data-theme", &t);
+fn apply_theme(button: Option<&HtmlElement>, theme: &str) {
+    attr(&root(), "data-theme", theme);
+    if let Some(button) = button {
+        let dark = theme == "dark";
+        button.set_text_content(Some(if dark { "Theme: Dark" } else { "Theme: Light" }));
+        attr(button, "aria-pressed", if dark { "true" } else { "false" });
     }
 }
-pub fn toggle_theme(key: &str) {
-    let next = if root().get_attribute("data-theme").as_deref() == Some("dark") {
-        "light"
-    } else {
-        "dark"
-    };
-    attr(&root(), "data-theme", next);
-    storage_set(key, next);
+pub fn init_theme(button_id: &str, key: &'static str) {
+    let button = optional(button_id);
+    if let Some(theme) = storage_get(key).filter(|s| matches!(s.as_str(), "dark" | "light")) {
+        apply_theme(button.as_ref(), &theme);
+    }
+    let Some(button) = button else { return };
+    event(&button.clone(), "click", move |_| {
+        let next = if root().get_attribute("data-theme").as_deref() == Some("dark") {
+            "light"
+        } else {
+            "dark"
+        };
+        apply_theme(Some(&button), next);
+        storage_set(key, next);
+    });
 }
 pub fn text(id: &str, t: &str) {
     get(id).set_text_content(Some(t));

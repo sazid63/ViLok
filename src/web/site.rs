@@ -193,7 +193,7 @@ fn layout(title: &str, description: &str, current_path: &str, body: &str) -> Str
       </nav>
       <div class="nav-actions">
         <button id="searchToggle" class="btn btn-ghost btn-sm" type="button" aria-label="Search documentation">Search</button>
-        <button id="themeToggle" class="btn btn-ghost btn-sm" type="button" aria-label="Toggle light or dark theme">Theme</button>
+        <button id="themeToggle" class="btn btn-ghost btn-sm" type="button" aria-label="Dark theme" aria-pressed="true" title="Toggle theme">Theme: Dark</button>
         <button id="menuToggle" class="btn btn-secondary btn-sm menu-btn" type="button" aria-expanded="false" aria-controls="navLinks">Menu</button>
       </div>
     </div>
