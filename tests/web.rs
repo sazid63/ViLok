@@ -1427,6 +1427,38 @@ fn playground_check_and_run_keep_focus_and_announce_results() {
 }
 
 #[test]
+fn playground_mobile_pane_switcher_accessibility() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let html = fs::read_to_string(root.join("playground/index.html")).unwrap();
+    let rs = fs::read_to_string(root.join("web-ui/src/playground.rs")).unwrap();
+
+    // Buttons expose active state and link to their respective panes.
+    assert!(html.contains(
+        "data-mobile-pane=\"editor\" aria-pressed=\"true\" aria-controls=\"paneEditor\""
+    ));
+    assert!(html.contains(
+        "data-mobile-pane=\"output\" aria-pressed=\"false\" aria-controls=\"paneOutput\""
+    ));
+    assert!(html.contains(
+        "data-mobile-pane=\"resources\" aria-pressed=\"false\" aria-controls=\"paneResources\""
+    ));
+    assert_eq!(html.matches("id=\"paneEditor\"").count(), 1);
+    assert_eq!(html.matches("id=\"paneOutput\"").count(), 1);
+    assert_eq!(html.matches("id=\"paneResources\"").count(), 1);
+    assert!(!html.contains("feat/mobile-pane-a11y"));
+    assert!(
+        html.contains("<main class=\"workspace\" id=\"workspace\" data-mobile-pane=\"editor\">")
+    );
+    assert!(!html.contains(
+        "<main class=\"workspace\" id=\"workspace\" data-mobile-pane=\"editor\" aria-pressed="
+    ));
+
+    // Runtime handler updates aria-pressed and restores focus off hidden panes.
+    assert!(rs.contains("attr(&b, \"aria-pressed\""));
+    assert!(rs.contains("active_el.closest(\".pane\")"));
+}
+
+#[test]
 fn examples_gallery_filter_ux_markup_and_handlers() {
     let site_rs = std::fs::read_to_string("src/web/site.rs").unwrap();
     assert!(site_rs.contains("id=\"exampleMatchCount\""));

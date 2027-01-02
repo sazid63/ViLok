@@ -92,13 +92,13 @@
   </div>
 
   <nav class="mobile-tabs" aria-label="Workspace view">
-    <button class="tab-btn active" type="button" data-mobile-pane="editor">Editor</button>
-    <button class="tab-btn" type="button" data-mobile-pane="output">Output</button>
-    <button class="tab-btn" type="button" data-mobile-pane="resources">Learn &amp; Examples</button>
+    <button class="tab-btn active" type="button" data-mobile-pane="editor" aria-pressed="true" aria-controls="paneEditor">Editor</button>
+    <button class="tab-btn" type="button" data-mobile-pane="output" aria-pressed="false" aria-controls="paneOutput">Output</button>
+    <button class="tab-btn" type="button" data-mobile-pane="resources" aria-pressed="false" aria-controls="paneResources">Learn &amp; Examples</button>
   </nav>
 
   <main class="workspace" id="workspace" data-mobile-pane="editor">
-    <section class="pane pane-editor" aria-label="Code editor">
+    <section class="pane pane-editor" id="paneEditor" aria-label="Code editor">
       <div class="pane-header">
         <span class="pane-title">program.vilok</span>
         <div class="pane-actions">
@@ -170,7 +170,7 @@
       title="Drag or use Left/Right arrows to resize (Enter or 0 to reset)"
     ></div>
 
-    <section class="pane pane-output" aria-label="Output terminal">
+    <section class="pane pane-output" id="paneOutput" aria-label="Output terminal">
       <div class="pane-header">
         <span class="pane-title">Output</span>
         <div class="pane-actions">
@@ -209,7 +209,7 @@
       title="Drag or use Left/Right arrows to resize (Enter or 0 to reset)"
     ></div>
 
-    <aside class="pane pane-resources" aria-label="Learning resources and examples">
+    <aside class="pane pane-resources" id="paneResources" aria-label="Learning resources and examples">
       <div class="resource-tabs" role="tablist" aria-label="Resource sections">
         <button class="rtab active" role="tab" aria-selected="true" aria-controls="panelLearn" id="tabLearn" type="button">Learn (10)</button>
         <button class="rtab" role="tab" aria-selected="false" aria-controls="panelGallery" id="tabGallery" type="button">Examples</button>

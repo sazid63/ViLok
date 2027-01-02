@@ -467,11 +467,32 @@ fn jump(n: usize) {
 fn mobile_pane(name: &str) {
     attr(&get("workspace"), "data-mobile-pane", name);
     for b in all(".tab-btn") {
-        toggle(
-            &b,
-            "active",
-            b.get_attribute("data-mobile-pane").as_deref() == Some(name),
-        );
+        let active = b.get_attribute("data-mobile-pane").as_deref() == Some(name);
+        toggle(&b, "active", active);
+        attr(&b, "aria-pressed", if active { "true" } else { "false" });
+    }
+    // Prevent focus from staying trapped in a hidden pane on narrow viewports.
+    if let Some(active_el) = document().active_element() {
+        let pane_id = match name {
+            "editor" => "paneEditor",
+            "output" => "paneOutput",
+            "resources" => "paneResources",
+            _ => "",
+        };
+        if !pane_id.is_empty()
+            && active_el.closest(".pane").ok().flatten().is_some()
+            && active_el
+                .closest(&format!("#{pane_id}"))
+                .ok()
+                .flatten()
+                .is_none()
+            && let Some(btn) = all(".tab-btn")
+                .into_iter()
+                .find(|b| b.get_attribute("data-mobile-pane").as_deref() == Some(name))
+            && let Some(html_btn) = btn.dyn_ref::<web_sys::HtmlElement>()
+        {
+            let _ = html_btn.focus();
+        }
     }
 }
 fn confirm_replace() -> bool {
@@ -1087,8 +1108,8 @@ fn set_shortcuts_open(open: bool, restore_focus: bool) {
     attr(&btn, "aria-expanded", if open { "true" } else { "false" });
     if open {
         let _ = get("shortcutsCloseBtn").focus();
-    } else if restore_focus {
-        let _ = btn.focus();
+    } else if restore_focus && let Some(html_btn) = btn.dyn_ref::<web_sys::HtmlElement>() {
+        let _ = html_btn.focus();
     }
 }
 fn wire() {
