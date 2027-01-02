@@ -71,8 +71,16 @@ fn key_of(cell: &Cell) -> Result<Key<'_>, String> {
 fn col_label(key: &Key<'_>) -> String {
     match key {
         Key::Number(d) => {
-            let s = d.to_string().replace('-', "neg_").replace('.', "_");
-            format!("n_{s}")
+            let mut out = String::from("n_");
+            for b in d.to_string().bytes() {
+                out.push(match b {
+                    b'0'..=b'9' => char::from(b'a' + (b - b'0')),
+                    b'-' => 'm',
+                    b'.' => 'p',
+                    _ => 'x',
+                });
+            }
+            out
         }
         Key::Text(s) => (*s).to_string(),
         Key::Flag(true) => "yes".to_string(),

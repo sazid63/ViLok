@@ -140,10 +140,10 @@ fn empty_table_and_canonical_numeric_column_keys() {
             b,
         )
         .unwrap();
-    // Numeric column keys "2" and "2.0" map to one column "n_2".
+    // Numeric column keys "2" and "2.0" map to one valid identifier column "n_c".
     let pivoted = pivot_table(&num_cols, "k", "bucket", "val", PivotAgg::Sum, limits).unwrap();
     assert_eq!(pivoted.schema().len(), 2);
-    assert_eq!(pivoted.cell(1, "n_2").unwrap(), &Cell::Number("4".into()));
+    assert_eq!(pivoted.cell(1, "n_c").unwrap(), &Cell::Number("4".into()));
 }
 
 #[test]
