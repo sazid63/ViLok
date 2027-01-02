@@ -1158,6 +1158,14 @@ fn wire() {
             None,
         );
     });
+ feat/playground-syntax-reference-267
+    event_id("clearProgressBtn", "click", |_| {
+        STATE.with(|s| s.borrow_mut().done.clear());
+        save_progress();
+        render_lessons();
+        render_syntax_reference();
+        term("term-status", "Lesson progress cleared.", None);
+
     event_id("clearProgressBtn", "click", |_| clear_all_progress());
     event_id("prevLessonBtn", "click", |_| navigate_lesson(-1));
     event_id("nextLessonBtn", "click", |_| navigate_lesson(1));
@@ -1177,6 +1185,7 @@ fn wire() {
     });
     event_id("freeEditorBtn", "click", |_| {
         load(ProgramSelection::Free, false);
+ main
     });
     event_id("findBtn", "click", |_| {
         let bar = get("findBar");
@@ -1286,6 +1295,17 @@ fn wire() {
                 .get_attribute("data-toggle-lesson")
                 .and_then(|n| n.parse::<u32>().ok())
         {
+ feat/playground-syntax-reference-267
+            STATE.with(|s| {
+                let mut s = s.borrow_mut();
+                if !s.done.remove(&id) {
+                    s.done.insert(id);
+                }
+            });
+            save_progress();
+            render_lessons();
+            render_syntax_reference();
+
             toggle_lesson_done(id);
         }
         if let Some(b) = closest(&e, "[data-nav-lesson]")
@@ -1298,6 +1318,7 @@ fn wire() {
         }
         if closest(&e, "[data-clear-progress]").is_some() {
             clear_all_progress();
+ main
         }
         if let Some(b) = closest(&e, "[data-load-example]")
             && let Some(id) = b.get_attribute("data-load-example")
@@ -1315,9 +1336,10 @@ fn wire() {
             });
         }
     });
-    const TABS: [(&str, &str); 3] = [
+    const TABS: [(&str, &str); 4] = [
         ("tabLearn", "panelLearn"),
         ("tabGallery", "panelGallery"),
+        ("tabSyntax", "panelSyntax"),
         ("tabAi", "panelAi"),
     ];
     for (id, _) in TABS {
@@ -1356,18 +1378,7 @@ pub fn start() {
     for example in content::EXAMPLES {
         let opt = element("option", "", example.title);
         attr(&opt, "value", example.id);
-        append(&s, &opt);
-    }
-    let free_opt = element("option", "", "Free editor");
-    attr(&free_opt, "value", "__free__");
-    append(&s, &free_opt);
-    let lesson_opt = element("option", "", "Lesson mode");
-    attr(&lesson_opt, "id", "exampleLessonOpt");
-    attr(&lesson_opt, "value", "__lesson__");
-    attr(&lesson_opt, "disabled", "true");
-    attr(&lesson_opt, "hidden", "true");
-    append(&s, &lesson_opt);
-
+        append(&s, &opt main
     render_gallery();
     render_ai();
     wire();
@@ -1681,5 +1692,220 @@ mod tests {
         };
         assert_eq!(tight.resize_editor_output(50.0), tight);
         assert_eq!(tight.resize_output_resources(-50.0), tight);
+    }
+}
+
+#[derive(Clone, Copy)]
+struct SyntaxEntry {
+    category: &'static str,
+    title: &'static str,
+    status: &'static str,
+    snippet: &'static str,
+    note: &'static str,
+}
+
+const SYNTAX_REFERENCE: &[SyntaxEntry] = &[
+    SyntaxEntry {
+        category: "Variables & IO",
+        title: "Store and print values",
+        status: "Approved",
+        snippet: "set name to \"ViLok\"\nshow name",
+        note: "Assign values with set ... to and print with show.",
+    },
+    SyntaxEntry {
+        category: "Variables & IO",
+        title: "Ask for user input",
+        status: "Approved",
+        snippet: "ask for text as answer",
+        note: "Reads one line from Input lines upfront.",
+    },
+    SyntaxEntry {
+        category: "Control Flow",
+        title: "Conditional branch",
+        status: "Approved",
+        snippet: "set x to 1\nif x is 1\n  show \"one\"\notherwise\n  show \"other\"\nend if",
+        note: "Always close blocks with matching end keyword.",
+    },
+    SyntaxEntry {
+        category: "Control Flow",
+        title: "Count loop",
+        status: "Approved",
+        snippet: "count from 1 to 3 as i\n  show i\nend count",
+        note: "Repeats with an explicit loop variable.",
+    },
+    SyntaxEntry {
+        category: "Collections & Functions",
+        title: "Reusable task",
+        status: "Approved",
+        snippet: "task double using amount as number\n  give back amount * 2\nend task",
+        note: "Define named tasks with explicit parameters.",
+    },
+    SyntaxEntry {
+        category: "Collections & Functions",
+        title: "Lists",
+        status: "Approved",
+        snippet: "set items to list of \"a\", \"b\", \"c\"",
+        note: "Ordered collection of values.",
+    },
+    SyntaxEntry {
+        category: "Candidate",
+        title: "Formatting & units prototypes",
+        status: "Candidate",
+        snippet: "// Proposal-only prototypes; not active syntax",
+        note: "Do not use in playground programs until formally approved.",
+    },
+];
+
+fn syntax_entry_matches(entry: &SyntaxEntry, category: &str, query: &str) -> bool {
+    let q = query.trim().to_lowercase();
+    let cat_ok =
+        category.eq_ignore_ascii_case("all") || entry.category.eq_ignore_ascii_case(category);
+    let q_ok = q.is_empty()
+        || format!(
+            "{} {} {} {} {}",
+            entry.category, entry.title, entry.status, entry.snippet, entry.note
+        )
+        .to_lowercase()
+        .contains(&q);
+    cat_ok && q_ok
+}
+
+fn render_syntax_items(list_el: &Element, category: &str, query: &str) {
+    clear(list_el);
+    let mut shown = 0usize;
+    for entry in SYNTAX_REFERENCE {
+        if !syntax_entry_matches(entry, category, query) {
+            continue;
+        }
+        shown += 1;
+        let card = element("article", "res-item", "");
+        append(&card, &element("h3", "res-title", entry.title));
+        append(
+            &card,
+            &element(
+                "div",
+                "res-meta",
+                &format!("{} · {}", entry.category, entry.status),
+            ),
+        );
+        append(&card, &element("pre", "res-code", entry.snippet));
+        append(&card, &element("p", "res-desc", entry.note));
+        append(list_el, &card);
+    }
+    if shown == 0 {
+        let empty = element("article", "res-item", "");
+        append(&empty, &element("h3", "res-title", "No matching syntax"));
+        append(
+            &empty,
+            &element(
+                "p",
+                "res-desc",
+                "Try another keyword or switch category to All.",
+            ),
+        );
+        append(list_el, &empty);
+    }
+}
+
+fn render_syntax_reference() {
+    let Some(panel) = optional("panelSyntax") else {
+        return;
+    };
+    clear(&panel);
+    let search_wrap = element("div", "res-item", "");
+    let label = element("label", "res-meta", "Filter approved syntax");
+    attr(&label, "for", "syntaxSearchInput");
+    let search_inp = element("input", "input-lines", "");
+    attr(&search_inp, "id", "syntaxSearchInput");
+    attr(&search_inp, "type", "search");
+    attr(
+        &search_inp,
+        "placeholder",
+        "Search syntax (e.g. if, task, ask)...",
+    );
+    append(&search_wrap, &label);
+    append(&search_wrap, &search_inp);
+    append(&panel, &search_wrap);
+
+    let list_el = element("div", "", "");
+    attr(&list_el, "id", "syntaxList");
+    append(&panel, &list_el);
+
+    let cat_label = element("label", "res-meta", "Category");
+    attr(&cat_label, "for", "syntaxCategorySelect");
+    let cat_sel = element("select", "search-input", "");
+    attr(&cat_sel, "id", "syntaxCategorySelect");
+    let mut cats = vec!["All"];
+    for entry in SYNTAX_REFERENCE {
+        if !cats.contains(&entry.category) {
+            cats.push(entry.category);
+        }
+    }
+    for cat in cats {
+        let opt = element("option", "", cat);
+        attr(&opt, "value", cat);
+        append(&cat_sel, &opt);
+    }
+    append(&panel, &cat_label);
+    append(&panel, &cat_sel);
+    render_syntax_items(&list_el, "All", "");
+    let list_clone_q = list_el.clone();
+    event(&search_inp, "input", move |_| {
+        let q = input("syntaxSearchInput").value();
+        let cat = optional("syntaxCategorySelect")
+            .map(|v| v.unchecked_into::<HtmlSelectElement>().value())
+            .unwrap_or_else(|| "All".to_string());
+        render_syntax_items(&list_clone_q, &cat, &q);
+    });
+    let list_clone_c = list_el.clone();
+    event(&cat_sel, "change", move |_| {
+        let q = input("syntaxSearchInput").value();
+        let cat = optional("syntaxCategorySelect")
+            .map(|v| v.unchecked_into::<HtmlSelectElement>().value())
+            .unwrap_or_else(|| "All".to_string());
+        render_syntax_items(&list_clone_c, &cat, &q);
+    });
+}
+
+#[cfg(test)]
+fn eval_syntax_filter(items: &[(&str, &str, &str)], query: &str, category: &str) -> Vec<usize> {
+    let q = query.trim().to_lowercase();
+    items
+        .iter()
+        .enumerate()
+        .filter(|(_, (cat, title, snippet))| {
+            let cat_ok = category.eq_ignore_ascii_case("all") || cat.eq_ignore_ascii_case(category);
+            let text_ok = q.is_empty()
+                || title.to_lowercase().contains(&q)
+                || snippet.to_lowercase().contains(&q);
+            cat_ok && text_ok
+        })
+        .map(|(idx, _)| idx)
+        .collect()
+}
+
+#[cfg(test)]
+mod syntax_reference_tests {
+    use super::eval_syntax_filter;
+
+    #[test]
+    fn filters_by_category_query_zero_results_and_reset() {
+        let items = [
+            ("output", "Show value", "show \"Hello\""),
+            ("variables", "Bind variable", "set count to 1"),
+            ("control", "Conditional", "when count > 0"),
+        ];
+
+        // Unfiltered
+        assert_eq!(eval_syntax_filter(&items, "", "all"), vec![0, 1, 2]);
+        // Combined category + query
+        assert_eq!(eval_syntax_filter(&items, "count", "variables"), vec![1]);
+        // Zero results
+        assert_eq!(
+            eval_syntax_filter(&items, "hello", "control"),
+            Vec::<usize>::new()
+        );
+        // Reset
+        assert_eq!(eval_syntax_filter(&items, "", "all"), vec![0, 1, 2]);
     }
 }
