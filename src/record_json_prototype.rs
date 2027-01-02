@@ -17,6 +17,7 @@ pub enum RecordJsonError {
     Json(JsonError),
     Record(RecordError),
     ExpectedObject,
+    RequiresFixedSchema,
     UnknownField(String),
     MissingField(String),
     WrongKind { field: String, expected: FieldKind },
@@ -93,18 +94,18 @@ pub fn record_from_json(
     let mut fields = Vec::with_capacity(schema.len());
     for spec in schema.iter() {
         let raw = map
-            .get(&spec.name)
-            .ok_or_else(|| RecordJsonError::MissingField(spec.name.clone()))?;
+            .get(spec.name.as_ref())
+            .ok_or_else(|| RecordJsonError::MissingField(spec.name.to_string()))?;
         let value = decode_value(&spec.name, spec.kind, raw)?;
         fields.push(Record::field(&spec.name, value)?);
     }
-    Ok(Record::build_fixed(schema.clone(), fields, limits, budget)?)
+    Ok(Record::build_fixed(schema.clone(), &fields, limits, budget)?)
 }
 
 /// Serializes a complete fixed-schema `Record` to deterministic JSON.
 pub fn record_to_json(record: &Record, max_bytes: usize) -> Result<String, RecordJsonError> {
     if record.schema().is_none() {
-        return Err(RecordError::UnknownField("flexible record".into()).into());
+        return Err(RecordJsonError::RequiresFixedSchema);
     }
     record.require_complete()?;
     let mut map = BTreeMap::new();
