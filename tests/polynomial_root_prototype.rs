@@ -18,15 +18,7 @@ fn rational_and_irrational_roots_within_tolerance() {
     let limits = BisectionLimits::default();
 
     // 2x - 3 = 0 on [0, 2] -> exact 1.5
-    let lin = bisect_root(
-        &[d("2"), d("-3")],
-        d("0"),
-        d("2"),
-        d("0.0001"),
-        4,
-        limits,
-    )
-    .unwrap();
+    let lin = bisect_root(&[d("2"), d("-3")], d("0"), d("2"), d("0.0001"), 4, limits).unwrap();
     assert_eq!(lin.root.to_string(), "1.5");
     assert!(lin.exact_zero);
 
