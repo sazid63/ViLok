@@ -22,6 +22,7 @@ interpreter but not yet approved as stable language behavior.
 | [record-basics.vilok](../examples/record-basics.vilok) | Candidate ([decisions](decisions.md)) | Candidate record creation and field updates |
 | [approved-core-syntax.vilok](../examples/approved-core-syntax.vilok) | Stable ([decisions](decisions.md#core-grammar)) | All eight approved grammar choices, compatibility alias and nearest-loop control |
 | [candidate-score-report.vilok](../examples/candidate-score-report.vilok) | Stable ([decision table](design/core-candidates.md)) | Tasks, records, loops, typed variables and list processing in one report |
+| [classroom-seating-matrix.vilok](../examples/classroom-seating-matrix.vilok) | Stable ([fixed collections](design/fixed-collections-preview.md)) | Matrix dimensions, seat updates and handling an invalid row with `try` |
 | [response-times.vilok](../examples/response-times.vilok) | Stable ([semantics](stats-library.md)) | Median, percentile and spread without changing the input |
 | [savings.vilok](../examples/savings.vilok) | Stable | Repeat input and savings totals |
 | [shopping.vilok](../examples/shopping.vilok) | Stable | Shopping totals and customer input |
@@ -105,6 +106,24 @@ notebook
 pencil
 ruler
 Eraser is not in stock.
+```
+
+### Try the classroom seating matrix example
+
+Run `vilok run examples/classroom-seating-matrix.vilok`. It needs no input.
+Rows and columns start at 1. The example changes the learner number in
+row 1, column 2 from 102 to 120. The chart has only two rows, so reading
+`cell 3, 1` inside `try` runs the `otherwise` block.
+
+The program prints these lines.
+
+```text
+Classroom seating chart (fictional learner numbers)
+Rows: 2
+Columns: 3
+Seat 1, 2: 102
+Updated seat 1, 2: 120
+Seat 3, 1 is outside the classroom.
 ```
 
 ### Additional approved source examples

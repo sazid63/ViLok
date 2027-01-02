@@ -111,6 +111,24 @@ fn stock_count_example_runs() {
 }
 
 #[test]
+fn classroom_seating_matrix_updates_a_seat_and_catches_an_invalid_row() {
+    let output = run("classroom-seating-matrix.vilok", b"");
+    assert_success(&output);
+    assert!(output.stderr.is_empty(), "{}", text(&output.stderr));
+    assert_eq!(
+        text(&output.stdout).lines().collect::<Vec<_>>(),
+        [
+            "Classroom seating chart (fictional learner numbers)",
+            "Rows: 2",
+            "Columns: 3",
+            "Seat 1, 2: 102",
+            "Updated seat 1, 2: 120",
+            "Seat 3, 1 is outside the classroom."
+        ]
+    );
+}
+
+#[test]
 fn candidate_score_report_combines_core_syntax_without_modifying_the_input() {
     let output = run("candidate-score-report.vilok", b"");
     assert_success(&output);
