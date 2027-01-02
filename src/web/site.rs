@@ -506,6 +506,7 @@ fn build_playground_page(has_wasm: bool) -> String {
         &body,
     )
 }
+
 fn build_download_page() -> String {
     let body = format!(
         r#"<section class="page-hero"><div class="container">
