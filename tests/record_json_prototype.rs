@@ -27,7 +27,10 @@ fn order_independent_unicode_exact_decimal_and_roundtrip() {
 
     let rec = record_from_json(input, &s, limits, &budget, 4096).unwrap();
     let out = record_to_json(&rec, 4096).unwrap();
-    assert_eq!(out, r#"{"active":true,"count":3,"price":12.5,"title":"Café ☕"}"#);
+    assert_eq!(
+        out,
+        r#"{"active":true,"count":3,"price":12.5,"title":"Café ☕"}"#
+    );
 
     let reparsed = record_from_json(&out, &s, limits, &budget, 4096).unwrap();
     assert_eq!(reparsed, rec);
@@ -95,7 +98,8 @@ fn rejects_empty_malformed_and_strict_bounds() {
         max_text_bytes: 20,
         ..limits
     };
-    let long_title = r#"{"active":false,"count":1,"price":2.5,"title":"abcdefghijklmnopqrstuvwxyz"}"#;
+    let long_title =
+        r#"{"active":false,"count":1,"price":2.5,"title":"abcdefghijklmnopqrstuvwxyz"}"#;
     assert!(record_from_json(long_title, &s, tight_text, &budget, 4096).is_err());
 
     let rec = record_from_json(valid, &s, limits, &budget, 4096).unwrap();
