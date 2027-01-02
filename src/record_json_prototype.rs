@@ -99,7 +99,12 @@ pub fn record_from_json(
         let value = decode_value(&spec.name, spec.kind, raw)?;
         fields.push(Record::field(&spec.name, value)?);
     }
-    Ok(Record::build_fixed(schema.clone(), &fields, limits, budget)?)
+    Ok(Record::build_fixed(
+        schema.clone(),
+        &fields,
+        limits,
+        budget,
+    )?)
 }
 
 /// Serializes a complete fixed-schema `Record` to deterministic JSON.
