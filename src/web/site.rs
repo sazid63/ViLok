@@ -506,58 +506,73 @@ fn build_playground_page(has_wasm: bool) -> String {
         &body,
     )
 }
-
 fn build_download_page() -> String {
     let body = format!(
         r#"<section class="page-hero"><div class="container">
       <h1>Download &amp; install</h1>
-      <p id="detectedOs">Choose your platform below. No public GitHub Releases have been published yet — preview {VERSION} can be built from source or packaged locally with the included scripts.</p>
+      <p>Build a local ViLok package or compile directly from source. Choose the instructions for your operating system below.</p>
     </div></section>
-    <section class="section"><div class="container">
-      <div class="callout">Preview {VERSION} status: Official signed public release downloads are <strong>not yet published</strong>. Do not expect external installer links — use the verified source build and packaging commands below.</div>
-      <div class="grid-3">
-        <article class="card">
-          <span class="card-meta">Windows x86-64 (Tested)</span>
-          <h3>Portable ZIP package</h3>
-          <p>Creates <code>ViLok/vilok.exe</code>, <code>Try-ViLok.cmd</code>, <code>START-HERE.txt</code>, <code>examples/</code>, <code>docs/</code>, and a SHA-256 checksum.</p>
+    <section class="section">
+      <div class="container">
+        <div class="callout">
+          <strong>Preview {VERSION} — public downloads are not available yet.</strong>
+          Official signed GitHub Release installers and downloadable archives have not been published. The commands below build packages locally from the repository.
+        </div>
+        <div class="section-header">
+          <h2>Choose your platform</h2>
+          <p>Packaging requires Git and Rust. Run the platform script on the operating system you are packaging for.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <span class="card-meta">Windows · x86-64 tested</span>
+            <h3>Portable ZIP</h3>
+            <p>Builds a portable folder containing the executable, launch helper, examples, documentation and SHA-256 checksum. Rust is needed to build the package, but not to run an already-built package.</p>
+            <p><strong>Windows ARM64:</strong> requires the ARM64 Rust target or a native Windows ARM64 build.</p>
+            {}
+          </article>
+          <article class="card">
+            <span class="card-meta">Linux · x86-64 / ARM64</span>
+            <h3>Portable tar.gz</h3>
+            <p>Creates a compressed archive with the executable, examples and documentation. Executable permissions are preserved. Run the script on Linux to package for Linux.</p>
+            <p><strong>Architecture:</strong> the script detects the host architecture by default. A target can be specified when the required toolchain is available.</p>
+            {}
+          </article>
+          <article class="card">
+            <span class="card-meta">macOS · Intel / Apple Silicon</span>
+            <h3>Portable tar.gz</h3>
+            <p>Creates a portable archive for macOS. Xcode Command Line Tools and Rust are required. Run the script on macOS.</p>
+            <p><strong>Architecture:</strong> use the matching target for Intel or Apple Silicon when building explicitly.</p>
+            {}
+          </article>
+        </div>
+        <div class="section-header" style="margin-top:36px;">
+          <h2>Build directly from source</h2>
+          <p>Prefer compiling ViLok yourself? Clone the repository and use Cargo. This works across supported Rust build environments.</p>
+        </div>
+        <div class="card">
+          <h3>Prerequisites</h3>
+          <p>Install Git and the Rust toolchain before running these commands. The build uses the dependency versions locked in the repository.</p>
           {}
-        </article>
-        <article class="card">
-          <span class="card-meta">Linux x86-64 / ARM64</span>
-          <h3>Portable tar.gz</h3>
-          <p>Preserves executable permissions and writes a SHA-256 checksum file. Verified on GitHub Actions Ubuntu runners.</p>
-          {}
-        </article>
-        <article class="card">
-          <span class="card-meta">macOS Intel / Apple Silicon</span>
-          <h3>Portable tar.gz</h3>
-          <p>Requires Xcode Command Line Tools and Rust. Verified on GitHub Actions macOS runners.</p>
-          {}
-        </article>
-      </div>
-      <div style="margin-top:28px;" class="card">
-        <h3>Build directly from source (all platforms)</h3>
-        {}
-        <div class="card-actions">
-          <a class="btn btn-sm" href="/docs/installation/">Full installation guide</a>
-          <a class="btn btn-sm" href="/docs/troubleshooting/">Troubleshooting</a>
+          <div class="card-actions">
+            <a class="btn btn-sm" href="/docs/installation/">Full installation guide</a>
+            <a class="btn btn-sm" href="/docs/troubleshooting/">Troubleshooting</a>
+          </div>
+        </div>
+        <div class="callout">
+          <strong>Before distributing a package:</strong> verify it on the target operating system and architecture. A successful build on one platform does not establish compatibility with every other platform.
         </div>
       </div>
-    </div></section>"#,
+    </section>"#,
         code_block(
-            "powershell -ExecutionPolicy Bypass -File .\\scripts\\package-windows.ps1 -Verify",
+            "powershell -ExecutionPolicy Bypass -File .\\scripts\\package-windows.ps1 -Verify\n\n# Windows ARM64: install the target first\nrustup target add aarch64-pc-windows-msvc\npowershell -ExecutionPolicy Bypass -File .\\scripts\\package-windows.ps1 -Target aarch64-pc-windows-msvc",
+            "powershell"
+        ),
+        code_block(
+            "bash ./scripts/package-unix.sh --verify\n\n# Linux ARM64 cross-build (requires the target toolchain)\n./scripts/package-unix.sh --target aarch64-unknown-linux-gnu",
             "sh"
         ),
         code_block(
-            &format!(
-                "./scripts/package-unix.sh\ntar -xzf dist/vilok-{VERSION}-linux-x64.tar.gz\n./ViLok/vilok demo"
-            ),
-            "sh"
-        ),
-        code_block(
-            &format!(
-                "./scripts/package-unix.sh\ntar -xzf dist/vilok-{VERSION}-macos-arm64.tar.gz\n./ViLok/vilok demo"
-            ),
+            "bash ./scripts/package-unix.sh --verify\n\n# Apple Silicon\n./scripts/package-unix.sh --target aarch64-apple-darwin\n\n# Intel Mac\n./scripts/package-unix.sh --target x86_64-apple-darwin",
             "sh"
         ),
         code_block(
@@ -567,7 +582,7 @@ fn build_download_page() -> String {
     );
     layout(
         "Download & Install — ViLok",
-        "Install ViLok on Windows, Linux, or macOS.",
+        "Build and install ViLok on Windows, Linux, or macOS.",
         "/download/",
         &body,
     )
