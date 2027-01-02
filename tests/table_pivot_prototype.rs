@@ -51,7 +51,10 @@ fn stable_order_duplicate_keys_missing_cells_and_exact_totals() {
     let limits = PivotLimits::default();
     let sum = pivot_table(&t, "store", "item", "amount", PivotAgg::Sum, limits).unwrap();
     assert_eq!(
-        sum.schema().iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
+        sum.schema()
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>(),
         vec!["store", "tea", "coffee"]
     );
     assert_eq!(
@@ -167,7 +170,10 @@ fn rejects_incompatible_kinds_and_budget_exhaustion() {
     assert!(pivot_table(&t, "store", "item", "amount", PivotAgg::Sum, cell_cap).is_err());
 
     let work_cap = PivotLimits {
-        budget: TableBudget { max_work: 5, ..TableBudget::default() },
+        budget: TableBudget {
+            max_work: 5,
+            ..TableBudget::default()
+        },
         ..limits
     };
     assert!(pivot_table(&t, "store", "item", "amount", PivotAgg::Sum, work_cap).is_err());
