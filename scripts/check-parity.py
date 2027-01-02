@@ -10,7 +10,6 @@ import sys
 import tempfile
 import time
 import urllib.request
-from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIXTURES_PATH = ROOT / "tests" / "parity" / "fixtures.json"
@@ -74,6 +73,22 @@ def check_expectations(fixture, result):
     return "expected_stdout" not in fixture or result["stdout"] == fixture["expected_stdout"]
 
 
+def mismatch_record(fixture, native_res, wasm_res):
+    record = {
+        "fixture": fixture["name"],
+        "mode": fixture["mode"],
+        "expected_ok": fixture["expected_ok"],
+        "expected_contains": fixture.get("expected_contains", []),
+        "native": native_res,
+        "wasm": wasm_res,
+    }
+    if "expected_absent" in fixture:
+        record["expected_absent"] = fixture["expected_absent"]
+    if "expected_stdout" in fixture:
+        record["expected_stdout"] = fixture["expected_stdout"]
+    return record
+
+
 def main():
     fixtures = json.loads(FIXTURES_PATH.read_text(encoding="utf-8"))
     for fixture in fixtures:
@@ -106,6 +121,8 @@ def main():
         else:
             raise RuntimeError("vilok-web server did not become ready")
 
+        from playwright.sync_api import sync_playwright
+
         with sync_playwright() as p:
             browser = p.chromium.launch(
                 channel=os.environ.get("VILOK_BROWSER_CHANNEL", "chrome"),
@@ -129,14 +146,7 @@ def main():
                 if native_match and wasm_match and semantic_parity:
                     passed.append(fx["name"])
                 else:
-                    mismatches.append({
-                        "fixture": fx["name"],
-                        "mode": fx["mode"],
-                        "expected_ok": fx["expected_ok"],
-                        "expected_contains": fx["expected_contains"],
-                        "native": native_res,
-                        "wasm": wasm_res,
-                    })
+                    mismatches.append(mismatch_record(fx, native_res, wasm_res))
 
             browser.close()
     finally:
