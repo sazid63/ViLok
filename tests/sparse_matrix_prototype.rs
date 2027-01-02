@@ -45,7 +45,10 @@ fn empty_nonzero_set_round_trips() {
     assert_eq!(empty.get(3, 2).unwrap(), Decimal::ZERO);
 
     let (dense, _) = empty.to_dense(limits).unwrap();
-    assert_eq!(dense, Matrix::filled(3, 2, Decimal::ZERO, limits.dense).unwrap());
+    assert_eq!(
+        dense,
+        Matrix::filled(3, 2, Decimal::ZERO, limits.dense).unwrap()
+    );
     let (back, _) = SparseMatrix::from_dense(&dense, limits).unwrap();
     assert_eq!(back, empty);
 }

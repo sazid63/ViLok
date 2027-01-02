@@ -132,7 +132,11 @@ impl SparseMatrix {
 
     pub fn get(&self, row: usize, column: usize) -> Result<Decimal, String> {
         check_coord(row, column, self.rows, self.columns)?;
-        Ok(self.entries.get(&(row, column)).copied().unwrap_or(Decimal::ZERO))
+        Ok(self
+            .entries
+            .get(&(row, column))
+            .copied()
+            .unwrap_or(Decimal::ZERO))
     }
 
     pub fn from_dense(matrix: &Matrix, limits: SparseLimits) -> Result<(Self, usize), String> {
