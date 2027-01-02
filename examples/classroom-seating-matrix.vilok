@@ -1,0 +1,23 @@
+note Each cell holds a fictional learner number. Rows and columns start at 1.
+set seating to matrix of 2 rows and 3 columns filled with 0
+set cell 1, 1 of seating to 101
+set cell 1, 2 of seating to 102
+set cell 1, 3 of seating to 103
+set cell 2, 1 of seating to 201
+set cell 2, 2 of seating to 202
+set cell 2, 3 of seating to 203
+
+show "Classroom seating chart (fictional learner numbers)"
+show "Rows:" with rows of seating
+show "Columns:" with columns of seating
+show "Seat 1, 2:" with cell 1, 2 of seating
+
+set cell 1, 2 of seating to 120
+show "Updated seat 1, 2:" with cell 1, 2 of seating
+
+note The classroom has only two rows, so reading row 3 runs the otherwise block.
+try
+    show cell 3, 1 of seating
+otherwise
+    show "Seat 3, 1 is outside the classroom."
+end try
